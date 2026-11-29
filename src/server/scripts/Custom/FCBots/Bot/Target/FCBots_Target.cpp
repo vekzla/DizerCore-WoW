@@ -3,9 +3,7 @@
 #include <cstdint>
 
 #include "CellImpl.h"
-#include "Log.h"
-#include "ConditionMgr.h"
-#include "Creature.h"
+#include "FCBots_Log.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "MotionMaster.h"
@@ -24,16 +22,46 @@ constexpr float LeashRange = 40.0f;
 // Chase distance that puts the bot in melee range.
 constexpr float MeleeChaseDistance = 0.5f;
 
-// Where a bot walks to look for targets when nothing hostile is in range (map 0 = Eastern Kingdoms).
-// Placeholder: Northshire position from the earlier character export. Confirm hostile mobs spawn there.
-constexpr float HuntX = -8914.57f;
-constexpr float HuntY = -133.909f;
-constexpr float HuntZ = 80.5378f;
-constexpr float HuntArriveRange = 15.0f;
-constexpr std::uint32_t HuntPointId = 1u;
+// Half-angle the bot must face within to swing: 120 degrees in total, same arc as the core swing check.
+constexpr float MeleeFrontArc = 2.0f * 3.14159265f / 3.0f;
 
 // Nearest attackable hostile creature. Players are never picked, so the bot does not attack
 // real players or their pets. Shaped like Trinity::NearestAttackableUnitInObjectRangeCheck.
+// Visibility probe for the canSee=false investigation (ticklist Phase 5). Logs each CanSeeOrDetect gate for the
+// first few hostile candidates per process, only when FCBots.Debug.Logging is on. Remove once the failing gate is fixed.
+void ProbeVisibility(Player const* bot, Unit const* unit)
+{
+    static int probeBudget = 12;
+    if (probeBudget <= 0)
+        return;
+    --probeBudget;
+
+    CanSeeOrDetectExtraArgs implicitArgs;
+    implicitArgs.ImplicitDetection = true;
+    CanSeeOrDetectExtraArgs ignorePhaseArgs;
+    ignorePhaseArgs.IgnorePhaseShift = true;
+    CanSeeOrDetectExtraArgs anyPrivateArgs;
+    anyPrivateArgs.IncludeAnyPrivateObject = true;
+    CanSeeOrDetectExtraArgs spawnArgs;
+    spawnArgs.IncludeHiddenBySpawnTracking = true;
+
+    FCBOTS_DEBUG("visprobe: bot={} target={} entry={} full={} implicitDetect={} ignorePhase={} "
+        "anyPrivate={} spawnHidden={} reverse={} inLOS={} samePhase={} privateOwnerBot={} "
+        "privateOwnerTarget={} botSession={}",
+        bot->GetName(), unit->GetName(), unit->GetEntry(),
+        bot->CanSeeOrDetect(unit),
+        bot->CanSeeOrDetect(unit, implicitArgs),
+        bot->CanSeeOrDetect(unit, ignorePhaseArgs),
+        bot->CanSeeOrDetect(unit, anyPrivateArgs),
+        bot->CanSeeOrDetect(unit, spawnArgs),
+        unit->CanSeeOrDetect(bot),
+        bot->IsWithinLOSInMap(unit),
+        bot->InSamePhase(unit),
+        unit->CheckPrivateObjectOwnerVisibility(bot),
+        bot->CheckPrivateObjectOwnerVisibility(unit),
+        bot->GetSession() ? bot->GetSession()->IsBotSession() : false);
+}
+
 class NearestHostileMobCheck
 {
 public:
@@ -49,7 +77,8 @@ public:
             return false;
         if (!_bot->IsHostileTo(unit))
             return false;
-        // Visibility check removed for testing: every creature reported canSee=false for bots.
+        ProbeVisibility(_bot, unit);
+        // TODO: visibility is not checked. Bot sessions report CanSeeOrDetect=false for every creature.
         if (!_bot->IsWithinDistInMap(unit, _range))
             return false;
 
@@ -61,36 +90,6 @@ private:
     Player const* _bot;
     float _range;
 };
-
-// Debug only: logs up to five creatures near the bot, with why each one is or is not a target.
-class NearbyDiagnosticCheck
-{
-public:
-    explicit NearbyDiagnosticCheck(Player const* bot) : _bot(bot) { }
-
-    bool operator()(Unit* unit)
-    {
-        if (unit == _bot || unit->GetTypeId() != TYPEID_UNIT || _logged >= 5)
-            return false;
-        ++_logged;
-        TC_LOG_ERROR("scripts", "FCBots target diag: {} sees {} entry {} dist {:.1f} hostile={} attackable={} canSee={} alive={}",
-            _bot->GetName(), unit->GetName(), unit->GetEntry(), _bot->GetDistance(unit),
-            _bot->IsHostileTo(unit), unit->isTargetableForAttack(), _bot->CanSeeOrDetect(unit), unit->IsAlive());
-        return false;
-    }
-
-private:
-    Player const* _bot;
-    int _logged = 0;
-};
-
-void LogNearbyCreatures(Player* bot)
-{
-    NearbyDiagnosticCheck diag(bot);
-    Unit* none = nullptr;
-    Trinity::UnitLastSearcher<NearbyDiagnosticCheck> searcher(bot, none, diag);
-    Cell::VisitAllObjects(bot, searcher, AcquireRange);
-}
 
 Unit* FindNearestHostileMob(Player* bot)
 {
@@ -109,9 +108,8 @@ bool IsStillValid(Player* bot, Unit* target)
         && target->isTargetableForAttack()
         && bot->IsWithinDistInMap(target, LeashRange);
 }
-}
 
-// The nearest hostile creature currently attacking the bot, if any.
+// Hostile creature currently attacking the bot, nearest first. Null when nothing is attacking.
 Unit* FindAttacker(Player* bot)
 {
     Unit* found = nullptr;
@@ -127,58 +125,54 @@ Unit* FindAttacker(Player* bot)
     return found;
 }
 
+// Drops the current victim and stops chasing it.
+void DropTarget(Player* bot)
+{
+    bot->AttackStop();
+    bot->GetMotionMaster()->Remove(CHASE_MOTION_TYPE);
+}
+
+// Starts attacking the target and chases it into melee range when needed.
+Unit* EngageTarget(Player* bot, Unit* target)
+{
+    if (!bot->Attack(target, true))
+    {
+        TC_LOG_ERROR("scripts", "FCBots target: {} could not attack {}", bot->GetName(), target->GetName());
+        return nullptr;
+    }
+
+    FCBOTS_DEBUG("FCBots target: {} attacking {} (entry {})", bot->GetName(), target->GetName(), target->GetEntry());
+
+    bot->GetMotionMaster()->Remove(CHASE_MOTION_TYPE);
+    if (!bot->IsWithinMeleeRange(target))
+        bot->GetMotionMaster()->MoveChase(target, ChaseRange(MeleeChaseDistance));
+    return target;
+}
+}
+
 Unit* UpdateTarget(Player* bot)
 {
     Unit* target = bot->GetVictim();
-	// Retaliate: a hostile creature attacking the bot takes priority over the current victim.
+
+    // Retaliate: a hostile creature attacking the bot takes priority over the current victim.
     if (Unit* attacker = FindAttacker(bot); attacker && attacker != target)
     {
         if (target)
-        {
-            bot->AttackStop();
-            bot->GetMotionMaster()->Remove(CHASE_MOTION_TYPE);
-        }
-        if (!bot->Attack(attacker, true))
-            return nullptr;
-
-        TC_LOG_ERROR("scripts", "FCBots target: {} switching to attacker {} (entry {})", bot->GetName(), attacker->GetName(), attacker->GetEntry());
-        bot->GetMotionMaster()->Remove(CHASE_MOTION_TYPE);
-        if (!bot->IsWithinMeleeRange(attacker))
-            bot->GetMotionMaster()->MoveChase(attacker, ChaseRange(MeleeChaseDistance));
-        return attacker;
+            DropTarget(bot);
+        FCBOTS_DEBUG("FCBots target: {} switching to attacker {} (entry {})", bot->GetName(), attacker->GetName(), attacker->GetEntry());
+        return EngageTarget(bot, attacker);
     }
+
     if (IsStillValid(bot, target))
     {
-        // Diagnostic: once every 2 seconds, report which swing checks pass for the current victim.
-        static std::uint32_t swingDiagMs = 0u;
-        swingDiagMs += 200u;
-                if (swingDiagMs >= 2000u)
-        {
-            swingDiagMs = 0u;
-            TC_LOG_ERROR("scripts", "FCBots swing diag: {} vs {} los={} canSee={} validTarget={} inMelee={} attackReady={}",
-                bot->GetName(), target->GetName(),
-                bot->IsWithinLOSInMap(target), bot->CanSeeOrDetect(target), bot->IsValidAttackTarget(target),
-                bot->IsWithinMeleeRange(target), bot->isAttackReady(BASE_ATTACK));
-
-            SpawnTrackingStateData const* spawnState = target->GetSpawnTrackingStateDataForPlayer(bot);
-            TC_LOG_ERROR("scripts", "FCBots vis diag: samePhase={} spawnTracked={} spawnVisible={}",
-                bot->InSamePhase(target), spawnState != nullptr, spawnState ? spawnState->Visible : true);
-            
-			TC_LOG_ERROR("scripts", "FCBots sight2 diag: privateOwnerOk={} conditionsOk={} withinSight={}",
-                target->CheckPrivateObjectOwnerVisibility(bot) && bot->CheckPrivateObjectOwnerVisibility(target),
-                sConditionMgr->IsObjectMeetingVisibilityByObjectIdConditions(target, bot),
-                bot->IsWithinDist(target, bot->GetSightRange(target), false));
-        }
-
         if (bot->IsWithinMeleeRange(target))
         {
             // In melee range: stand still, face the target, and swing.
             if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == CHASE_MOTION_TYPE)
                 bot->GetMotionMaster()->MoveIdle();
-            if (!bot->HasInArc(2 * float(M_PI) / 3, target))
+            if (!bot->HasInArc(MeleeFrontArc, target))
                 bot->SetFacingToObject(target);
         }
-		
         else if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() != CHASE_MOTION_TYPE)
         {
             bot->GetMotionMaster()->MoveChase(target, ChaseRange(MeleeChaseDistance));
@@ -186,45 +180,14 @@ Unit* UpdateTarget(Player* bot)
         return target;
     }
 
-    // The old victim is dead, gone or out of leash: drop it and stop chasing it.
+    // The old victim is dead, gone or out of leash: drop it.
     if (target)
-    {
-        bot->AttackStop();
-        bot->GetMotionMaster()->Remove(CHASE_MOTION_TYPE);
-    }
+        DropTarget(bot);
 
     target = FindNearestHostileMob(bot);
     if (!target)
-    {
-        // Throttled debug line: shows the search runs and finds nothing (about every 5 seconds).
-        static std::uint32_t sinceLogMs = 5000u;
-        sinceLogMs += 200u;
-        if (sinceLogMs >= 5000u)
-        {
-            sinceLogMs = 0u;
-            TC_LOG_ERROR("scripts", "FCBots target: {} found no hostile creature within {} yards, walking to hunt point", bot->GetName(), AcquireRange);
-            LogNearbyCreatures(bot);
-        }
-
-        // Walk to the hunt point when not there yet and not already walking to it.
-        // Hunting-point walk disabled for the summon test. Re-enable once summon works.
-        // if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() != POINT_MOTION_TYPE
-        //     && !bot->IsWithinDist2d(HuntX, HuntY, HuntArriveRange))
-        //     bot->GetMotionMaster()->MovePoint(HuntPointId, HuntX, HuntY, HuntZ);
         return nullptr;
-    }
 
-    if (!bot->Attack(target, true))
-    {
-        TC_LOG_ERROR("scripts", "FCBots target: {} could not attack {}", bot->GetName(), target->GetName());
-        return nullptr;
-    }
-
-    TC_LOG_ERROR("scripts", "FCBots target: {} attacking {} (entry {})", bot->GetName(), target->GetName(), target->GetEntry());
-
-    bot->GetMotionMaster()->Remove(CHASE_MOTION_TYPE);
-    if (!bot->IsWithinMeleeRange(target))
-        bot->GetMotionMaster()->MoveChase(target, ChaseRange(MeleeChaseDistance));
-    return target;
+    return EngageTarget(bot, target);
 }
 }

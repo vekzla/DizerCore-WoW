@@ -1337,7 +1337,6 @@ bool Player::TeleportTo(TeleportLocation const& teleportLocation, TeleportToOpti
             m_movementInfo.time = GameTime::GetGameTimeMS();
             SendTeleportPacket(m_teleport_dest);
             UpdateObjectVisibility(true);
-            TC_LOG_ERROR("scripts", "FCBots teleport broadcast: {} to {:.1f}, {:.1f}, {:.1f}", GetName(), m_teleport_dest.Location.GetPositionX(), m_teleport_dest.Location.GetPositionY(), m_teleport_dest.Location.GetPositionZ());
         }
     }
     else

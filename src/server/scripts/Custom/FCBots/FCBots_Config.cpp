@@ -9,16 +9,11 @@ Settings const& Get()
 {
     static Settings const settings = []
     {
-        // worldserver.conf holds one line: FCBots.ConfigFile = "fcbots.conf".
-        // That file is loaded here, so FCBots keeps its own conf without the core's config.d folder.
-        std::string const file = sConfigMgr->GetStringDefault("FCBots.ConfigFile", "fcbots.conf");
-        std::string error;
-        if (!sConfigMgr->LoadAdditionalFile(file, true, error))
-            TC_LOG_ERROR("scripts", "FCBots: could not load config file {}: {}", file, error);
-
+        // All FCBots.* keys live in worldserver.conf (guardrail 18). No separate fcbots.conf is loaded.
         Settings s;
         s.Enabled = sConfigMgr->GetBoolDefault("FCBots.Enabled", false);
         s.WarriorEnabled = sConfigMgr->GetBoolDefault("FCBots.Warrior.Enabled", false);
+        s.DebugLogging = sConfigMgr->GetBoolDefault("FCBots.Debug.Logging", false);
         s.AccountPrefix = sConfigMgr->GetStringDefault("FCBots.AccountPrefix", "fcbot");
         s.AccountPoolSize = sConfigMgr->GetIntDefault("FCBots.AccountPoolSize", 10);
         s.TickIntervalMs = sConfigMgr->GetIntDefault("FCBots.Tick.IntervalMs", 200);

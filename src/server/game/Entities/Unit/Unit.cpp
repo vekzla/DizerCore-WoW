@@ -2217,6 +2217,7 @@ void Unit::DoMeleeAttackIfReady()
     {
         // Bot sessions skip the visibility part of IsValidAttackTarget. CanSeeOrDetect returns false for
         // every creature for bots, which blocks all swings. Targets are still chosen as hostile and alive.
+        // TODO: remove once creature visibility works for bot sessions (see FCBots notes).
         bool const botSession = ToPlayer() && ToPlayer()->GetSession()->IsBotSession();
         if (!botSession && !IsValidAttackTarget(victim))
             return AttackSwingErr::CantAttack;

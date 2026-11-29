@@ -40,7 +40,7 @@ WorldSession* MakeBotSession(std::uint32_t accountId, std::string const& account
         .Type = ClientBuild::Type::Retail
     };
 
-    // Expansion 11 = Midnight. Build 0 is a placeholder: set the real build in fcbots.conf.
+    // Expansion 11 = Midnight. Build 0 is a placeholder: set the real build in worldserver.conf (FCBots.ClientBuild).
     std::uint32_t const battlenetAccountId = LookupBattlenetAccountId(accountId);
     return new WorldSession(accountId, std::string(accountName), battlenetAccountId, std::string(), nullptr, SEC_PLAYER, 11u, 0,
         std::string("Win"), Minutes(0), 0u, variant, LOCALE_enUS, 0u, false);

@@ -1,4 +1,5 @@
 #include "FCBots_Group.h"
+#include "../../FCBots_Log.h"
 
 #include "Group.h"
 #include "GroupMgr.h"
@@ -43,6 +44,6 @@ void AcceptPendingInvite(Player* bot)
         return;
 
     group->BroadcastGroupUpdate();
-    TC_LOG_INFO("scripts", "FCBots: {} accepted a group invite from {}", bot->GetName(), inviter->GetName());
+    FCBOTS_DEBUG("FCBots: {} accepted a group invite from {}", bot->GetName(), inviter->GetName());
 }
 }

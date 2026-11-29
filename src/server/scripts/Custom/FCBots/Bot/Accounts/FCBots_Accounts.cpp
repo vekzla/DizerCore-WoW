@@ -1,4 +1,5 @@
 #include "FCBots_Accounts.h"
+#include "../../FCBots_Log.h"
 
 #include "AccountMgr.h"
 #include "BattlenetAccountMgr.h"
@@ -62,7 +63,7 @@ std::vector<BotAccount> EnsureBotAccounts(std::string const& prefix, std::uint32
                     email, static_cast<int>(result));
                 continue;
             }
-            TC_LOG_INFO("scripts", "FCBots: created Battle.net account {} (game account {})", email, gameAccountName);
+            FCBOTS_DEBUG("FCBots: created Battle.net account {} (game account {})", email, gameAccountName);
         }
 
         BotAccount account{};

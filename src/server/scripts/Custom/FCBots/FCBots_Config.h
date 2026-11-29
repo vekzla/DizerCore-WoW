@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-// FCBots settings, read from fcbots.conf (see APPLY_MANUALLY/fcbots.conf.dist).
+// FCBots settings, read from worldserver.conf (FCBots.* keys, guardrail 18).
 // worldserver loads every *.conf in its config folder, so no include line is needed in worldserver.conf.
 namespace FCBots::Config
 {
@@ -12,6 +12,7 @@ struct Settings
 {
     bool Enabled = false;                       // FCBots.Enabled
     bool WarriorEnabled = false;                // FCBots.Warrior.Enabled
+    bool DebugLogging = false;                  // FCBots.Debug.Logging (routine and diagnostic lines)
     std::string AccountPrefix = "fcbot";        // FCBots.AccountPrefix
     std::int32_t AccountPoolSize = 10;          // FCBots.AccountPoolSize
     std::int32_t TickIntervalMs = 200;          // FCBots.Tick.IntervalMs
