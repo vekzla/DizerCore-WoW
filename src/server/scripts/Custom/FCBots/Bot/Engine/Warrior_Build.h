@@ -6,8 +6,8 @@
 #include <functional>
 #include <iterator>
 
-#include "Warrior_Combat.h"
-#include "Warrior_Talents.h"
+#include "../../Ai/Class/Warrior/Warrior_Combat.h"
+#include "../../Ai/Class/Warrior/Warrior_Talents.h"
 
 // Warrior bot decision engine. Pure logic: no TrinityCore types here, so it compiles and
 // tests on its own. The TrinityCore adapter (Warrior_Bot.cpp) fills BotView from the bot

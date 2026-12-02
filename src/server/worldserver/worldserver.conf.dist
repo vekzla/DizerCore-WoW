@@ -133,6 +133,7 @@ WorldDatabaseInfo     = "127.0.0.1;3306;trinity;trinity;world"
 CharacterDatabaseInfo = "127.0.0.1;3306;trinity;trinity;characters"
 HotfixDatabaseInfo    = "127.0.0.1;3306;trinity;trinity;hotfixes"
 FollowshipDatabaseInfo = "127.0.0.1;3306;trinity;trinity;followship"
+FCBotsDatabaseInfo = "127.0.0.1;3306;trinity;trinity;fcbots"
 
 #
 #    LoginDatabase.WorkerThreads
@@ -173,6 +174,9 @@ WorldDatabase.SynchThreads     = 1
 CharacterDatabase.SynchThreads = 2
 HotfixDatabase.SynchThreads    = 1
 FollowshipDatabase.SynchThreads = 1
+
+FCBotsDatabase.WorkerThreads = 1
+FCBotsDatabase.SynchThreads = 1
 
 #
 #    MaxPingTime
@@ -1589,12 +1593,13 @@ TOTPMasterSecret =
 #           DATABASE_WORLD      = 4,  // World database
 #           DATABASE_HOTFIX     = 8,  // Hotfixes database
 #           DATABASE_FOLLOWSHIP = 16, // Followship database
+#           DATABASE_FCBOTS     = 32, // FCBots database
 #
 #        Default:     31 - (All enabled)
 #                     4  - (Enable world only)
 #                     0  - (All Disabled)
 
-Updates.EnableDatabases = 31
+Updates.EnableDatabases = 63
 
 #
 #    Updates.AutoSetup

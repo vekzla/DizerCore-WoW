@@ -1,6 +1,6 @@
-// Placeholder. Empty by design in Stage 1; filled in later stages.
+// Placeholder. Empty by design until its phase starts.
 #include "FCBots_Travel.h"
 
-namespace FCBots::Travel
+namespace FCBots::Mgr::Travel
 {
 }

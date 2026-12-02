@@ -1,0 +1,19 @@
+#ifndef FCBOTS_ITEMS_H_
+#define FCBOTS_ITEMS_H_
+
+#include "ObjectGuid.h"
+
+class Player;
+
+namespace FCBots::Items
+{
+// Gives a bot the starter kit (mounts and bags) once: if no kit bag is equipped yet, the old bags are emptied and
+// removed, the kit is added, the mounts are learned and the kit bags are equipped. Safe to call every tick.
+void EnsureStarterKit(Player* bot);
+
+// Loots the creature a bot just killed. Takes the money, quest items, and weapons or armour that are an upgrade.
+// Returns true when this corpse needs no more work: looted, out of range or gone. Returns false while it is still alive.
+bool LootCorpse(Player* bot, ObjectGuid const& corpseGuid);
+}
+
+#endif // FCBOTS_ITEMS_H_

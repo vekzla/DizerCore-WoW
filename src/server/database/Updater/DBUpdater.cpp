@@ -176,6 +176,32 @@ bool DBUpdater<FollowshipDatabaseConnection>::IsEnabled(uint32 const updateMask)
     return (updateMask & DatabaseLoader::DATABASE_FOLLOWSHIP) ? true : false;
 }
 
+// FCBots Database
+template<>
+std::string DBUpdater<FCBotsDatabaseConnection>::GetConfigEntry()
+{
+    return "Updates.FCBots";
+}
+
+template<>
+std::string DBUpdater<FCBotsDatabaseConnection>::GetTableName()
+{
+    return "FCBots";
+}
+
+template<>
+std::string DBUpdater<FCBotsDatabaseConnection>::GetBaseFile()
+{
+    return BuiltInConfig::GetSourceDirectory() +
+        "/sql/base/fcbots_database.sql";
+}
+
+template<>
+bool DBUpdater<FCBotsDatabaseConnection>::IsEnabled(uint32 const updateMask)
+{
+    return (updateMask & DatabaseLoader::DATABASE_FCBOTS) ? true : false;
+}
+
 // Hotfix Database
 template<>
 std::string DBUpdater<HotfixDatabaseConnection>::GetConfigEntry()
@@ -482,5 +508,6 @@ void DBUpdater<T>::ApplyFile(DatabaseWorkerPool<T>& pool, std::string const& hos
 template class TC_DATABASE_API DBUpdater<LoginDatabaseConnection>;
 template class TC_DATABASE_API DBUpdater<WorldDatabaseConnection>;
 template class TC_DATABASE_API DBUpdater<CharacterDatabaseConnection>;
+template class TC_DATABASE_API DBUpdater<FCBotsDatabaseConnection>;
 template class TC_DATABASE_API DBUpdater<FollowshipDatabaseConnection>;
 template class TC_DATABASE_API DBUpdater<HotfixDatabaseConnection>;

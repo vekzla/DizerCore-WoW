@@ -19,6 +19,7 @@
 
 DatabaseWorkerPool<WorldDatabaseConnection> WorldDatabase;
 DatabaseWorkerPool<CharacterDatabaseConnection> CharacterDatabase;
+DatabaseWorkerPool<FCBotsDatabaseConnection> FCBotsDatabase;
 DatabaseWorkerPool<FollowshipDatabaseConnection> FollowshipDatabase;
 DatabaseWorkerPool<LoginDatabaseConnection> LoginDatabase;
 DatabaseWorkerPool<HotfixDatabaseConnection> HotfixDatabase;

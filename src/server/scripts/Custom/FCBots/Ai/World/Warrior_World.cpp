@@ -5,13 +5,14 @@
 
 #include "ObjectAccessor.h"
 #include "Player.h"
-#include "../../../Bot/Autologin/FCBots_Autologin.h"
-#include "../../../Bot/Group/FCBots_Group.h"
-#include "../../../Bot/Target/FCBots_Target.h"
-#include "../../../FCBots_Config.h"
+#include "../../Bot/Accounts/FCBots_Autologin.h"
+#include "../../Bot/Group/FCBots_Group.h"
+#include "../../Mgr/Item/FCBots_Items.h"
+#include "../../Bot/Target/FCBots_Target.h"
+#include "../../FCBots_Config.h"
 #include "ScriptMgr.h"
 #include "Unit.h"
-#include "Warrior_Bot.h"
+#include "../../Bot/Engine/Warrior_Bot.h"
 
 namespace FCBots::Class::Warrior::Bot
 {
@@ -22,6 +23,7 @@ struct RegisteredBot
     ObjectGuid Guid;
     Engine::BotSetup Setup;
     Engine::BotProgress Progress;
+    ObjectGuid LastVictim; // the creature being fought, looted once it dies
 };
 
 std::vector<RegisteredBot>& Registry()
@@ -61,12 +63,26 @@ public:
             // Group invites are handled even while the bot is dead.
             FCBots::Group::AcceptPendingInvite(player);
 
+            // Starter kit (mounts and bags), given once. Runs while dead too.
+            FCBots::Items::EnsureStarterKit(player);
+
             if (!player->IsAlive())
                 continue;
+
+            // Remember the creature being fought, so its corpse can be looted after the kill.
+            if (bot.LastVictim.IsEmpty())
+            {
+                if (Unit* victim = player->GetVictim())
+                    bot.LastVictim = victim->GetGUID();
+            }
 
             // Pick and keep an attack target, then run the class engine against it.
             Unit* target = FCBots::Target::UpdateTarget(player);
             TickBot(player, target, bot.Setup, bot.Progress);
+
+            // Loot the last kill once it is dead and in reach. The slot is freed when there is nothing more to do.
+            if (!bot.LastVictim.IsEmpty() && FCBots::Items::LootCorpse(player, bot.LastVictim))
+                bot.LastVictim = ObjectGuid::Empty;
         }
     }
 

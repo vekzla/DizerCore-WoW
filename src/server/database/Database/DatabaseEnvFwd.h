@@ -28,6 +28,7 @@ class ResultSet;
 using QueryResult = std::shared_ptr<ResultSet>;
 
 class CharacterDatabaseConnection;
+class FCBotsDatabaseConnection;
 class FollowshipDatabaseConnection;
 class HotfixDatabaseConnection;
 class LoginDatabaseConnection;
@@ -39,6 +40,7 @@ template<typename T>
 class PreparedStatement;
 
 using CharacterDatabasePreparedStatement = PreparedStatement<CharacterDatabaseConnection>;
+using FCBotsDatabasePreparedStatement = PreparedStatement<FCBotsDatabaseConnection>;
 using FollowshipDatabasePreparedStatement = PreparedStatement<FollowshipDatabaseConnection>;
 using HotfixDatabasePreparedStatement = PreparedStatement<HotfixDatabaseConnection>;
 using LoginDatabasePreparedStatement = PreparedStatement<LoginDatabaseConnection>;
@@ -64,6 +66,7 @@ template<typename T>
 using SQLTransaction = std::shared_ptr<Transaction<T>>;
 
 using CharacterDatabaseTransaction = SQLTransaction<CharacterDatabaseConnection>;
+using FCBotsDatabaseTransaction = SQLTransaction<FCBotsDatabaseConnection>;
 using FollowshipDatabaseTransaction = SQLTransaction<FollowshipDatabaseConnection>;
 using HotfixDatabaseTransaction = SQLTransaction<HotfixDatabaseConnection>;
 using LoginDatabaseTransaction = SQLTransaction<LoginDatabaseConnection>;
@@ -75,6 +78,7 @@ template<typename T>
 class SQLQueryHolder;
 
 using CharacterDatabaseQueryHolder = SQLQueryHolder<CharacterDatabaseConnection>;
+using FCBotsDatabaseQueryHolder = SQLQueryHolder<FCBotsDatabaseConnection>;
 using FollowshipDatabaseQueryHolder = SQLQueryHolder<FollowshipDatabaseConnection>;
 using HotfixDatabaseQueryHolder = SQLQueryHolder<HotfixDatabaseConnection>;
 using LoginDatabaseQueryHolder = SQLQueryHolder<LoginDatabaseConnection>;

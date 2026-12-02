@@ -19,7 +19,7 @@ struct Settings
     std::int32_t ClientBuild = 0;               // FCBots.ClientBuild (build the server runs)
 
     bool AutologinEnabled = false;              // FCBots.Autologin.Enabled
-    std::int32_t AutologinCount = 10;           // FCBots.Autologin.Count (random warriors picked from bot_names)
+    std::int32_t AutologinCount = 10;           // FCBots.Autologin.Count (random warriors picked from the bot account pool)
     bool AutologinOnlyWithRealPlayers = false;  // FCBots.Autologin.OnlyWithRealPlayers
     std::int32_t AutologinLoginDelaySeconds = 30;   // FCBots.Autologin.LoginDelaySeconds
     std::int32_t AutologinLogoutDelaySeconds = 300; // FCBots.Autologin.LogoutDelaySeconds

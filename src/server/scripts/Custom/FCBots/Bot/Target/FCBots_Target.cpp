@@ -1,6 +1,7 @@
 #include "FCBots_Target.h"
 
 #include <cstdint>
+#include <vector>
 
 #include "CellImpl.h"
 #include "FCBots_Log.h"
@@ -8,7 +9,9 @@
 #include "GridNotifiersImpl.h"
 #include "MotionMaster.h"
 #include "MovementDefines.h"
+#include "ObjectMgr.h"
 #include "Player.h"
+#include "QuestDef.h"
 #include "Unit.h"
 
 namespace FCBots::Target
@@ -19,53 +22,60 @@ namespace
 constexpr float AcquireRange = 30.0f;
 constexpr float LeashRange = 40.0f;
 
-// Chase distance that puts the bot in melee range.
-constexpr float MeleeChaseDistance = 0.5f;
+// Chase stops at this edge distance. 0.5 yards makes the core trim paths to points almost on top of each other
+// (MoveSplineInitArgs::_checkPathLengths fails). 3 yards stopped the bot outside melee range in game.
+// 1.5 yards brings bots into melee in game (tested 2026-12-02).
+constexpr float MeleeChaseMaxRange = 1.5f;
 
 // Half-angle the bot must face within to swing: 120 degrees in total, same arc as the core swing check.
 constexpr float MeleeFrontArc = 2.0f * 3.14159265f / 3.0f;
 
+// Health rules (percent of max health). Below DisengageHealthPct the bot stops, drops aggro and runs.
+// New fights start only at EngageHealthPct or higher. Healing (potion, racial) is not built yet.
+constexpr float DisengageHealthPct = 50.0f;
+constexpr float EngageHealthPct = 90.0f;
+constexpr std::uint32_t FleeTimeMs = 5000u;
+
 // Nearest attackable hostile creature. Players are never picked, so the bot does not attack
 // real players or their pets. Shaped like Trinity::NearestAttackableUnitInObjectRangeCheck.
-// Visibility probe for the canSee=false investigation (ticklist Phase 5). Logs each CanSeeOrDetect gate for the
-// first few hostile candidates per process, only when FCBots.Debug.Logging is on. Remove once the failing gate is fixed.
-void ProbeVisibility(Player const* bot, Unit const* unit)
+// True when an incomplete quest of the bot needs this creature entry as a kill objective.
+bool IsQuestTarget(Player* bot, Unit const* unit)
 {
-    static int probeBudget = 12;
-    if (probeBudget <= 0)
-        return;
-    --probeBudget;
+    for (auto const& [questId, status] : bot->getQuestStatusMap())
+    {
+        if (status.Status != QUEST_STATUS_INCOMPLETE)
+            continue;
 
-    CanSeeOrDetectExtraArgs implicitArgs;
-    implicitArgs.ImplicitDetection = true;
-    CanSeeOrDetectExtraArgs ignorePhaseArgs;
-    ignorePhaseArgs.IgnorePhaseShift = true;
-    CanSeeOrDetectExtraArgs anyPrivateArgs;
-    anyPrivateArgs.IncludeAnyPrivateObject = true;
-    CanSeeOrDetectExtraArgs spawnArgs;
-    spawnArgs.IncludeHiddenBySpawnTracking = true;
+        Quest const* quest = sObjectMgr->GetQuestTemplate(questId);
+        if (!quest)
+            continue;
 
-    FCBOTS_DEBUG("visprobe: bot={} target={} entry={} full={} implicitDetect={} ignorePhase={} "
-        "anyPrivate={} spawnHidden={} reverse={} inLOS={} samePhase={} privateOwnerBot={} "
-        "privateOwnerTarget={} botSession={}",
-        bot->GetName(), unit->GetName(), unit->GetEntry(),
-        bot->CanSeeOrDetect(unit),
-        bot->CanSeeOrDetect(unit, implicitArgs),
-        bot->CanSeeOrDetect(unit, ignorePhaseArgs),
-        bot->CanSeeOrDetect(unit, anyPrivateArgs),
-        bot->CanSeeOrDetect(unit, spawnArgs),
-        unit->CanSeeOrDetect(bot),
-        bot->IsWithinLOSInMap(unit),
-        bot->InSamePhase(unit),
-        unit->CheckPrivateObjectOwnerVisibility(bot),
-        bot->CheckPrivateObjectOwnerVisibility(unit),
-        bot->GetSession() ? bot->GetSession()->IsBotSession() : false);
+        for (QuestObjective const& objective : quest->GetObjectives())
+        {
+            if (objective.Type == QUEST_OBJECTIVE_MONSTER && objective.ObjectID == static_cast<int32>(unit->GetEntry()))
+                return true;
+        }
+    }
+    return false;
+}
+
+// True when this creature has the bot on its threat list, i.e. it is attacking the bot.
+bool IsAttackingBot(Player* bot, Unit const* unit)
+{
+    return unit->GetThreatManager().IsThreatenedBy(bot);
+}
+
+// A bot fights only two kinds of creature: one an active quest needs, or one attacking the bot.
+// Idle hostile mobs are never pulled, whatever their reaction.
+bool IsAllowedTarget(Player* bot, Unit const* unit)
+{
+    return IsQuestTarget(bot, unit) || IsAttackingBot(bot, unit);
 }
 
 class NearestHostileMobCheck
 {
 public:
-    NearestHostileMobCheck(Player const* bot, float range) : _bot(bot), _range(range) { }
+    NearestHostileMobCheck(Player* bot, float range) : _bot(bot), _range(range) { }
 
     bool operator()(Unit* unit)
     {
@@ -75,10 +85,8 @@ public:
             return false;
         if (!unit->GetCharmerOrOwnerGUID().IsEmpty())
             return false;
-        if (!_bot->IsHostileTo(unit))
+        if (!IsQuestTarget(_bot, unit))
             return false;
-        ProbeVisibility(_bot, unit);
-        // TODO: visibility is not checked. Bot sessions report CanSeeOrDetect=false for every creature.
         if (!_bot->IsWithinDistInMap(unit, _range))
             return false;
 
@@ -87,7 +95,7 @@ public:
     }
 
 private:
-    Player const* _bot;
+    Player* _bot;
     float _range;
 };
 
@@ -106,6 +114,7 @@ bool IsStillValid(Player* bot, Unit* target)
         && target->IsInWorld()
         && target->IsAlive()
         && target->isTargetableForAttack()
+        && IsAllowedTarget(bot, target)
         && bot->IsWithinDistInMap(target, LeashRange);
 }
 
@@ -117,7 +126,7 @@ Unit* FindAttacker(Player* bot)
     {
         if (!attacker || attacker->GetTypeId() != TYPEID_UNIT)
             continue;
-        if (!IsStillValid(bot, attacker) || !bot->IsHostileTo(attacker))
+        if (!IsStillValid(bot, attacker))
             continue;
         if (!found || bot->GetDistance(attacker) < bot->GetDistance(found))
             found = attacker;
@@ -130,6 +139,27 @@ void DropTarget(Player* bot)
 {
     bot->AttackStop();
     bot->GetMotionMaster()->Remove(CHASE_MOTION_TYPE);
+}
+
+// Stops the fight: clears every attacker's threat on the bot, drops the victim, and runs from the threat.
+void DisengageAndRun(Player* bot, Unit* victim)
+{
+    std::vector<Unit*> attackers(bot->getAttackers().begin(), bot->getAttackers().end());
+
+    Unit* threat = victim;
+    for (Unit* attacker : attackers)
+    {
+        attacker->GetThreatManager().ClearThreat(bot);
+        if (!threat)
+            threat = attacker;
+    }
+
+    DropTarget(bot);
+    if (threat)
+        bot->GetMotionMaster()->MoveFleeing(threat, Milliseconds(FleeTimeMs));
+
+    FCBOTS_DEBUG("FCBots target: {} disengaged at {:.0f}% health, {} attacker(s)", bot->GetName(),
+        bot->GetHealthPct(), attackers.size());
 }
 
 // Starts attacking the target and chases it into melee range when needed.
@@ -145,7 +175,7 @@ Unit* EngageTarget(Player* bot, Unit* target)
 
     bot->GetMotionMaster()->Remove(CHASE_MOTION_TYPE);
     if (!bot->IsWithinMeleeRange(target))
-        bot->GetMotionMaster()->MoveChase(target, ChaseRange(MeleeChaseDistance));
+        bot->GetMotionMaster()->MoveChase(target, ChaseRange(0.0f, MeleeChaseMaxRange));
     return target;
 }
 }
@@ -154,7 +184,15 @@ Unit* UpdateTarget(Player* bot)
 {
     Unit* target = bot->GetVictim();
 
-    // Retaliate: a hostile creature attacking the bot takes priority over the current victim.
+    // Below the disengage line: stop attacking, drop aggro and run. Nothing new is picked until healed.
+    if (bot->GetHealthPct() < DisengageHealthPct)
+    {
+        if (target || !bot->getAttackers().empty())
+            DisengageAndRun(bot, target);
+        return nullptr;
+    }
+
+    // Retaliate: a creature attacking the bot takes priority over the current victim.
     if (Unit* attacker = FindAttacker(bot); attacker && attacker != target)
     {
         if (target)
@@ -175,7 +213,7 @@ Unit* UpdateTarget(Player* bot)
         }
         else if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() != CHASE_MOTION_TYPE)
         {
-            bot->GetMotionMaster()->MoveChase(target, ChaseRange(MeleeChaseDistance));
+            bot->GetMotionMaster()->MoveChase(target, ChaseRange(0.0f, MeleeChaseMaxRange));
         }
         return target;
     }
@@ -183,6 +221,10 @@ Unit* UpdateTarget(Player* bot)
     // The old victim is dead, gone or out of leash: drop it.
     if (target)
         DropTarget(bot);
+
+    // New fights start only when healthy. Between 50% and 90% the bot still retaliates above.
+    if (bot->GetHealthPct() < EngageHealthPct)
+        return nullptr;
 
     target = FindNearestHostileMob(bot);
     if (!target)

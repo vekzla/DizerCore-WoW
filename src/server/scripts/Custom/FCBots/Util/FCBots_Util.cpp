@@ -1,6 +1,2 @@
-// Placeholder. Empty by design in Stage 1; filled in later stages.
+// Shared resources are constants in FCBots_Util.h. Nothing to define here yet.
 #include "FCBots_Util.h"
-
-namespace FCBots::Util
-{
-}

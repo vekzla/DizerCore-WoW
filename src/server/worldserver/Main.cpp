@@ -656,6 +656,7 @@ bool StartDB()
     loader
         .AddDatabase(LoginDatabase, "Login")
         .AddDatabase(CharacterDatabase, "Character")
+        .AddDatabase(FCBotsDatabase, "FCBots")
         .AddDatabase(FollowshipDatabase, "Followship")
         .AddDatabase(WorldDatabase, "World")
         .AddDatabase(HotfixDatabase, "Hotfix");
@@ -676,6 +677,7 @@ void StopDB()
 {
     HotfixDatabase.Close();
     WorldDatabase.Close();
+    FCBotsDatabase.Close();
     FollowshipDatabase.Close();
     CharacterDatabase.Close();
     LoginDatabase.Close();

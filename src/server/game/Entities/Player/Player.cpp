@@ -25957,6 +25957,11 @@ bool Player::CanNeverSee(WorldObject const* obj, bool ignorePhaseShift /*= false
 {
     // the intent is to delay sending visible objects until client is ready for them
     // some gameobjects dont function correctly if they are sent before TransportServerTime is correctly set (after CMSG_MOVE_INIT_ACTIVE_MOVER_COMPLETE)
+    // FCBots: a bot session has no client, so it never answers the time sync that sets this flag. Without this bypass
+    // the bot can see nothing (CanSeeOrDetect false for every creature). Removal condition: none while bots have no client.
+    if (GetSession() && GetSession()->IsBotSession())
+        return WorldObject::CanNeverSee(obj, ignorePhaseShift);
+
     return !HasPlayerLocalFlag(PLAYER_LOCAL_FLAG_OVERRIDE_TRANSPORT_SERVER_TIME) || WorldObject::CanNeverSee(obj, ignorePhaseShift);
 }
 

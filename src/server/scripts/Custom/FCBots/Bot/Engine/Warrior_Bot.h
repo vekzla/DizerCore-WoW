@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "Warrior_Engine.h"
+#include "Warrior_Build.h"
 
 #include "ObjectGuid.h"
 

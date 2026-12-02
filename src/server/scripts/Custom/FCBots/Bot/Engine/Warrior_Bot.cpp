@@ -8,8 +8,8 @@
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "Unit.h"
-#include "Warrior_Spells.h"
-#include "Warrior_Talents.h"
+#include "../../Ai/Class/Warrior/Warrior_Spells.h"
+#include "../../Ai/Class/Warrior/Warrior_Talents.h"
 
 namespace FCBots::Class::Warrior::Bot
 {
