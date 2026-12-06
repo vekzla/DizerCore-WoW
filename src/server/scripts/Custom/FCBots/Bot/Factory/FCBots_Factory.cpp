@@ -136,53 +136,11 @@ void RollAppearance(WorldSession* session, std::uint8_t race, std::uint8_t class
         info.Customizations.push_back(choice);
 }
 
-// Bots keep this far from each other, and from any character, creature or game object on the map.
-constexpr float BotSpacingYards = 2.5f;
-// A spot is rejected when its ground is more than this far above or below the start (inside a building or underground).
-constexpr float MaxGroundDifferenceYards = 3.0f;
-// Bots stand in a line, one slot every LineSpacingYards south of the start point. A slot blocked by an object,
-// character or ground that is too high or low is skipped, and the next slot is tried.
-constexpr float LineSpacingYards = 3.0f;
-
-// Direction of the line along the y-axis from the start point. -1.0f = south (UNVERIFIED in game).
-constexpr float SouthStepSign = -1.0f;
-constexpr int MaxSpawnAttempts = 24;
-
-constexpr float SearchAreaYards = 80.0f;
-
-// Start points of bots created in this process. Not all of them are committed to the database yet.
-std::vector<std::pair<float, float>> PlacedBots;
-
-// Positions of the rows of `table` on this map inside a box of `radius` around (x, y). One query per table, run
-// once per bot. An unindexed position search per candidate spot scanned whole world tables on the world thread.
-template <typename Pool>
-void CollectPositions(Pool& pool, char const* table, std::uint32_t mapId, float x, float y, float radius,
-    std::vector<std::pair<float, float>>& out)
-{
-    std::string const sql = fmt::format(
-        "SELECT position_x, position_y FROM {} WHERE map = {} AND position_x BETWEEN {:.3f} AND {:.3f} "
-        "AND position_y BETWEEN {:.3f} AND {:.3f}",
-        table, mapId, x - radius, x + radius, y - radius, y + radius);
-    QueryResult result = pool.Query(sql.c_str());
-    if (!result)
-        return;
-
-    do
-    {
-        Field* fields = result->Fetch();
-        out.emplace_back(fields[0].GetFloat(), fields[1].GetFloat());
-    } while (result->NextRow());
-}
-
-bool NearAnyOf(std::vector<std::pair<float, float>> const& points, float x, float y, float radius)
-{
-    for (std::pair<float, float> const& point : points)
-    {
-        if (std::hypot(point.first - x, point.second - y) < radius)
-            return true;
-    }
-    return false;
-}
+// Every bot spawns on this measured spot (Northshire Valley, next to Marshal McBride). Bots stack here by design;
+// they move away once they have a job.
+constexpr float BlockOriginX = -8914.570312f;
+constexpr float BlockOriginY = -133.908997f;
+constexpr float BlockOriginZ = 80.537804f;
 
 // Wait for a just-saved character to show in the database: up to SaveWaitAttempts * SaveWaitStepMs.
 constexpr int SaveWaitAttempts = 60;
@@ -194,64 +152,13 @@ bool CharacterRowExists(ObjectGuid::LowType guid)
     return CharacterDatabase.Query(sql.c_str()) != nullptr;
 }
 
-bool NearPlacedBot(float x, float y, float radius)
-{
-    for (std::pair<float, float> const& placed : PlacedBots)
-    {
-        if (std::hypot(placed.first - x, placed.second - y) < radius)
-            return true;
-    }
-    return false;
-}
-
-// Picks a spot near the start point with open ground and no bot, character or world object close by.
-// Falls back to the start point when no attempt qualifies.
+// Every bot spawns on the same measured spot.
 void FindSpawnSpot(Player const* newChar, float& x, float& y, float& z)
 {
-    // Human start point from the race file. The first bot stands LineSpacingYards south of it.
-    FCBots::Race::Human::StartPoint const sp = FCBots::Race::Human::GetStartPoint();
-    Position const start(sp.X, sp.Y, sp.Z);
-    std::uint32_t const mapId = newChar->GetMapId();
-    Map* map = sMapMgr->FindMap(mapId, 0);
-
-    // Everything that could block a spot, fetched once for the search area.
-    std::vector<std::pair<float, float>> occupied;
-    float const area = SearchAreaYards;
-    CollectPositions(CharacterDatabase, "characters", mapId, start.GetPositionX(), start.GetPositionY(), area, occupied);
-    CollectPositions(WorldDatabase, "creature", mapId, start.GetPositionX(), start.GetPositionY(), area, occupied);
-    CollectPositions(WorldDatabase, "gameobject", mapId, start.GetPositionX(), start.GetPositionY(), area, occupied);
-
-    // Attempt 0 is the anchor itself, so the line starts at attempt 1: every bot stands south of the anchor.
-    for (int attempt = 1; attempt < MaxSpawnAttempts; ++attempt)
-    {
-        // Line runs south of the start point. UNVERIFIED sign: if bots line up north, flip SouthStepSign to +1.0f.
-        float const cx = start.GetPositionX();
-        float const cy = start.GetPositionY() + SouthStepSign * static_cast<float>(attempt) * LineSpacingYards;
-
-        if (NearPlacedBot(cx, cy, BotSpacingYards) || NearAnyOf(occupied, cx, cy, BotSpacingYards))
-            continue;
-
-        float cz = start.GetPositionZ();
-        if (map)
-        {
-            float const groundZ = map->GetHeight(newChar->GetPhaseShift(), cx, cy, start.GetPositionZ() + 2.0f, true, 10.0f);
-            if (groundZ <= INVALID_HEIGHT || std::fabs(groundZ - start.GetPositionZ()) > MaxGroundDifferenceYards)
-                continue;
-            cz = groundZ;
-        }
-
-        x = cx;
-        y = cy;
-        z = cz;
-        PlacedBots.emplace_back(cx, cy);
-        return;
-    }
-
-    x = start.GetPositionX();
-    y = start.GetPositionY();
-    z = start.GetPositionZ();
-    PlacedBots.emplace_back(x, y);
-    FCBOTS_DEBUG("FCBots: no clear spawn spot for {}; placed at the start point", newChar->GetName());
+    (void)newChar;
+    x = BlockOriginX;
+    y = BlockOriginY;
+    z = BlockOriginZ;
 }
 }
 
@@ -317,6 +224,7 @@ ObjectGuid::LowType FinishCharacter(std::shared_ptr<Player> const& newChar, Obje
     float z = 0.0f;
     FindSpawnSpot(newChar.get(), x, y, z);
     newChar->Relocate(x, y, z, newChar->GetOrientation());
+    FCBOTS_DEBUG("FCBots: {} relocated to {:.2f} {:.2f} {:.2f} before save", newChar->GetName(), x, y, z);
 
     newChar->setCinematic(1);
     newChar->SaveToDB(true);

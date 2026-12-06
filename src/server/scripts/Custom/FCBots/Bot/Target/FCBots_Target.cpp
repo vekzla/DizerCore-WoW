@@ -19,8 +19,9 @@ namespace FCBots::Target
 namespace
 {
 // Yards. A new target is searched for within AcquireRange; the current one is dropped beyond LeashRange.
-constexpr float AcquireRange = 30.0f;
-constexpr float LeashRange = 40.0f;
+// Quest POI search is 100 yards, per design. Leash is wider so a bot does not drop a POI target at the edge.
+constexpr float AcquireRange = 100.0f;
+constexpr float LeashRange = 120.0f;
 
 // Chase stops at this edge distance. 0.5 yards makes the core trim paths to points almost on top of each other
 // (MoveSplineInitArgs::_checkPathLengths fails). 3 yards stopped the bot outside melee range in game.
@@ -65,11 +66,34 @@ bool IsAttackingBot(Player* bot, Unit const* unit)
     return unit->GetThreatManager().IsThreatenedBy(bot);
 }
 
-// A bot fights only two kinds of creature: one an active quest needs, or one attacking the bot.
-// Idle hostile mobs are never pulled, whatever their reaction.
+// The player a creature is fighting, if that player is a player or a player's pet.
+Player* EngagedPlayer(Unit const* unit)
+{
+    Unit* victim = unit->GetVictim();
+    return victim ? victim->GetCharmerOrOwnerPlayerOrPlayerItself() : nullptr;
+}
+
+// True when the creature is fighting a player outside this bot's group. Such a creature is left alone.
+bool EngagedWithOutsider(Player* bot, Unit const* unit)
+{
+    Player* owner = EngagedPlayer(unit);
+    return owner && owner != bot && !bot->IsInSameGroupWith(owner);
+}
+
+// True when the creature is fighting a member of this bot's group.
+bool EngagedWithGroupMember(Player* bot, Unit const* unit)
+{
+    Player* owner = EngagedPlayer(unit);
+    return owner && owner != bot && bot->IsInSameGroupWith(owner);
+}
+
+// A bot fights a creature only when it is needed by a quest, attacking the bot, or fighting a group member.
+// Creatures fighting a player outside the group are skipped; idle hostile mobs are never pulled.
 bool IsAllowedTarget(Player* bot, Unit const* unit)
 {
-    return IsQuestTarget(bot, unit) || IsAttackingBot(bot, unit);
+    if (EngagedWithOutsider(bot, unit))
+        return false;
+    return IsQuestTarget(bot, unit) || IsAttackingBot(bot, unit) || EngagedWithGroupMember(bot, unit);
 }
 
 class NearestHostileMobCheck
@@ -85,7 +109,7 @@ public:
             return false;
         if (!unit->GetCharmerOrOwnerGUID().IsEmpty())
             return false;
-        if (!IsQuestTarget(_bot, unit))
+        if (!IsAllowedTarget(_bot, unit))
             return false;
         if (!_bot->IsWithinDistInMap(unit, _range))
             return false;

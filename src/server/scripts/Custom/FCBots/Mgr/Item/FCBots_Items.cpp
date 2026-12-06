@@ -14,6 +14,7 @@
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
+#include "SpellDefines.h"
 #include "SharedDefines.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
@@ -273,6 +274,70 @@ bool TryEquipUpgrade(Player* bot, std::uint32_t itemId, ItemContext context)
     FCBOTS_DEBUG("FCBots items: {} equipped item {} in slot {}", bot->GetName(), itemId, target);
     return true;
 }
+}
+
+// Mounting starts at level 10, the level riding becomes available in the core.
+constexpr std::uint8_t MountMinLevel = 10;
+
+// Finds the spell a starter-kit mount teaches, if the bot knows it, and casts it.
+bool TryMount(Player* bot)
+{
+    if (!bot)
+        return false;
+    if (bot->IsMounted())
+        return true;
+    if (bot->GetLevel() < MountMinLevel)
+        return false;
+    if (bot->IsInCombat())
+        return false;
+
+    for (std::uint32_t entry : KitMounts)
+    {
+        ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry);
+        if (!proto)
+            continue;
+
+        for (ItemEffectEntry const* effect : proto->Effects)
+        {
+            if (!effect || effect->SpellID <= 0)
+                continue;
+
+            SpellInfo const* spell = sSpellMgr->GetSpellInfo(static_cast<std::uint32_t>(effect->SpellID), DIFFICULTY_NONE);
+            if (!spell)
+                continue;
+
+            for (SpellEffectInfo const& spellEffect : spell->GetEffects())
+            {
+                if (!spellEffect.IsEffect(SPELL_EFFECT_LEARN_SPELL) || spellEffect.TriggerSpell <= 0)
+                    continue;
+
+                std::uint32_t const mountSpell = static_cast<std::uint32_t>(spellEffect.TriggerSpell);
+                if (!bot->HasSpell(mountSpell))
+                    continue;
+
+                SpellCastResult const result = bot->CastSpell(bot, mountSpell, CastSpellExtraArgs());
+                if (result != SPELL_CAST_OK)
+                {
+                    FCBOTS_DEBUG("FCBots mount: {} cannot cast mount spell {} (result {})", bot->GetName(), mountSpell, static_cast<int>(result));
+                    return false;
+                }
+                FCBOTS_DEBUG("FCBots mount: {} mounts with spell {} at level {}", bot->GetName(), mountSpell, static_cast<unsigned>(bot->GetLevel()));
+                return true;
+            }
+        }
+    }
+
+    FCBOTS_DEBUG("FCBots mount: {} at level {} knows no starter mount spell", bot->GetName(), static_cast<unsigned>(bot->GetLevel()));
+    return false;
+}
+
+void DismountForFight(Player* bot)
+{
+    if (bot && bot->IsMounted())
+    {
+        bot->Dismount();
+        FCBOTS_DEBUG("FCBots mount: {} dismounts for a fight", bot->GetName());
+    }
 }
 
 void EnsureStarterKit(Player* bot)

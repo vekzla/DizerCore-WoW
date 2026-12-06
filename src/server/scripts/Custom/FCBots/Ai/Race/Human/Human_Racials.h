@@ -11,7 +11,7 @@ namespace FCBots::Race::Human
 constexpr std::uint32_t SPELL_THE_HUMAN_SPIRIT = 20598u;     // passive: +2% secondary stats
 constexpr std::uint32_t SPELL_NO_PLACE_LIKE_HOME = 458619u;  // passive: Hearthstone cooldown -5 min, +1 charge
 constexpr std::uint32_t SPELL_WILL_TO_SURVIVE = 59752u;      // active: removes stuns, 90 s shared cooldown
-constexpr std::uint32_t SPELL_DIPLOMACY = 20599u;
+// Diplomacy (20599) is not in the in-game spellbook for Human, so it is not wired.
 // UNVERIFIED: "Every Man for Himself" was not found in SpellName.csv.
 // UNVERIFIED: "Perception" (1265001) is a candidate Human racial, not confirmed.
 

@@ -9,6 +9,7 @@
 #include "../../Bot/Group/FCBots_Group.h"
 #include "../../Mgr/Item/FCBots_Items.h"
 #include "../../Bot/Target/FCBots_Target.h"
+#include "../../Bot/Login/FCBots_Login.h"
 #include "../../Bot/Quest/FCBots_Quest.h"
 #include "../../Mgr/Move/FCBots_Move.h"
 #include "../../FCBots_Config.h"
@@ -62,6 +63,11 @@ public:
             if (!player)
                 continue;
 
+            // Once after login: move the bot to the spot it was placed at (the core restores another position).
+            float placedX = 0.0f, placedY = 0.0f, placedZ = 0.0f;
+            if (FCBots::Login::TakePendingPosition(player->GetGUID().GetCounter(), placedX, placedY, placedZ))
+                player->Relocate(placedX, placedY, placedZ, player->GetOrientation());
+
             // Group invites are handled even while the bot is dead.
             FCBots::Group::AcceptPendingInvite(player);
 
@@ -80,11 +86,14 @@ public:
 
             // Pick and keep an attack target, then run the class engine against it.
             Unit* target = FCBots::Target::UpdateTarget(player);
+            if (target)
+                FCBots::Items::DismountForFight(player);
             TickBot(player, target, bot.Setup, bot.Progress);
 
-            // No fight: follow the party leader if grouped, otherwise handle quests (accept or turn in).
+            // No fight: mount if the level allows, follow the party leader if grouped, otherwise handle quests.
             if (!target)
             {
+                FCBots::Items::TryMount(player);
                 FCBots::Mgr::Move::FollowGroupLeader(player);
                 FCBots::QuestLogic::Tick(player);
             }

@@ -13,8 +13,8 @@ namespace FCBots::Race::Human
 {
 StartPoint GetStartPoint()
 {
-    // Northshire Valley, measured in game. Map 0, zone 6170, area 9.
-    return { 0u, -8914.456055f, -134.831650f, 80.483521f, 5.107021f };
+    // Northshire Valley, measured in game (GM position read, zone 6170, area 9). Bots spawn here.
+    return { 0u, -8914.570312f, -133.908997f, 80.537804f, 5.185702f };
 }
 
 void LearnRacials(Player* bot)

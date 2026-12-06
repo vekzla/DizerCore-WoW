@@ -1,5 +1,7 @@
 #include "FCBots_Move.h"
 
+#include <cmath>
+
 #include "Group.h"
 #include "MotionMaster.h"
 #include "MovementDefines.h"
@@ -34,5 +36,30 @@ void FollowGroupLeader(Player* bot)
     // Spread bots behind the leader so they do not stand on the same spot. Offsets are -0.6 to +0.6 radians.
     float const offset = static_cast<float>(bot->GetGUID().GetCounter() % 5u) * 0.3f - 0.6f;
     bot->GetMotionMaster()->MoveFollow(leader, FollowDistanceYards, ChaseAngle(Pi + offset));
+}
+
+bool WalkTo(Player* bot, float x, float y, float z, float reachYards)
+{
+    if (!bot)
+        return false;
+
+    float const dx = bot->GetPositionX() - x;
+    float const dy = bot->GetPositionY() - y;
+    float const dz = bot->GetPositionZ() - z;
+    if (std::sqrt(dx * dx + dy * dy + dz * dz) <= reachYards)
+        return true;
+
+    // A point move, not a chase: chase did not move the bots in game. Re-issued only when no point move is running.
+    if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() != POINT_MOTION_TYPE)
+        bot->GetMotionMaster()->MovePoint(0u, x, y, z);
+    return false;
+}
+
+bool WalkToward(Player* bot, WorldObject const* target, float reachYards)
+{
+    if (!bot || !target)
+        return false;
+
+    return WalkTo(bot, target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), reachYards);
 }
 }

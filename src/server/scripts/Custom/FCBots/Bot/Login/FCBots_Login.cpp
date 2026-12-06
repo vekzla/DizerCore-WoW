@@ -1,5 +1,8 @@
 #include "FCBots_Login.h"
 
+#include <array>
+#include <unordered_map>
+
 #include <fmt/format.h>
 
 #include "ClientBuildInfo.h"
@@ -13,6 +16,20 @@ namespace FCBots::Login
 {
 namespace
 {
+// Saved positions read at login, waiting for the bot to be in the world.
+std::unordered_map<ObjectGuid::LowType, std::array<float, 3>> PendingPositions;
+
+// Reads the saved position of a character from the characters table. Login is the one place this is allowed on the world thread.
+void SavePendingPosition(ObjectGuid::LowType characterGuid)
+{
+    QueryResult result = CharacterDatabase.Query(fmt::format(
+        "SELECT position_x, position_y, position_z FROM characters WHERE guid = {}", characterGuid).c_str());
+    if (!result)
+        return;
+
+    Field* fields = result->Fetch();
+    PendingPositions[characterGuid] = { fields[0].GetFloat(), fields[1].GetFloat(), fields[2].GetFloat() };
+}
 // Battle.net account id linked to this game account (auth.account.battlenet_account).
 // Returns 0 if the account has no link, which is logged so it is visible.
 std::uint32_t LookupBattlenetAccountId(std::uint32_t accountId)
@@ -55,8 +72,22 @@ bool StartBotSession(WorldSession* session, ObjectGuid::LowType characterGuid)
         return false;
 
     sWorld->AddSession(session);
+    SavePendingPosition(characterGuid);
     session->SetBotLoginGuid(ObjectGuid::Create<HighGuid::Player>(characterGuid));
     session->HandleContinuePlayerLogin();
+    return true;
+}
+
+bool TakePendingPosition(ObjectGuid::LowType characterGuid, float& x, float& y, float& z)
+{
+    auto it = PendingPositions.find(characterGuid);
+    if (it == PendingPositions.end())
+        return false;
+
+    x = it->second[0];
+    y = it->second[1];
+    z = it->second[2];
+    PendingPositions.erase(it);
     return true;
 }
 }

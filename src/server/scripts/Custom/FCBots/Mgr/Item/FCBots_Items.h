@@ -14,6 +14,11 @@ void EnsureStarterKit(Player* bot);
 // Loots the creature a bot just killed. Takes the money, quest items, and weapons or armour that are an upgrade.
 // Returns true when this corpse needs no more work: looted, out of range or gone. Returns false while it is still alive.
 bool LootCorpse(Player* bot, ObjectGuid const& corpseGuid);
+
+// Mounts the bot with a starter-kit mount spell once it is level 10 or higher, out of combat. Returns true when mounted.
+bool TryMount(Player* bot);
+// Dismounts the bot before a fight.
+void DismountForFight(Player* bot);
 }
 
 #endif // FCBOTS_ITEMS_H_
