@@ -10,6 +10,7 @@
 #include "Unit.h"
 #include "../../Ai/Class/Warrior/Warrior_Spells.h"
 #include "../../Ai/Class/Warrior/Warrior_Talents.h"
+#include "../../Ai/Race/Human/Human_Racials.h"
 
 namespace FCBots::Class::Warrior::Bot
 {
@@ -88,6 +89,11 @@ Engine::BotView ReadView(Player* bot, Unit* target)
 
 std::uint32_t TickBot(Player* bot, Unit* target, Engine::BotSetup const& setup, Engine::BotProgress& progress)
 {
+    // Racials first: passives are learned once, and Will to Survive is cast when the bot is stunned.
+    FCBots::Race::Human::LearnRacials(bot);
+    if (FCBots::Race::Human::TryWillToSurvive(bot))
+        return 0u;
+
     Engine::BotView view = ReadView(bot, target);
     Engine::TickResult result = Engine::Tick(setup, view, progress);
 

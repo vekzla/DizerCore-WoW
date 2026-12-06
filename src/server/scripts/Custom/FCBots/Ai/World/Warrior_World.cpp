@@ -9,6 +9,8 @@
 #include "../../Bot/Group/FCBots_Group.h"
 #include "../../Mgr/Item/FCBots_Items.h"
 #include "../../Bot/Target/FCBots_Target.h"
+#include "../../Bot/Quest/FCBots_Quest.h"
+#include "../../Mgr/Move/FCBots_Move.h"
 #include "../../FCBots_Config.h"
 #include "ScriptMgr.h"
 #include "Unit.h"
@@ -79,6 +81,13 @@ public:
             // Pick and keep an attack target, then run the class engine against it.
             Unit* target = FCBots::Target::UpdateTarget(player);
             TickBot(player, target, bot.Setup, bot.Progress);
+
+            // No fight: follow the party leader if grouped, otherwise handle quests (accept or turn in).
+            if (!target)
+            {
+                FCBots::Mgr::Move::FollowGroupLeader(player);
+                FCBots::QuestLogic::Tick(player);
+            }
 
             // Loot the last kill once it is dead and in reach. The slot is freed when there is nothing more to do.
             if (!bot.LastVictim.IsEmpty() && FCBots::Items::LootCorpse(player, bot.LastVictim))

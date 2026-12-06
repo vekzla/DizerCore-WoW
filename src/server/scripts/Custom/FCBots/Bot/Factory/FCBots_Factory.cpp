@@ -1,5 +1,6 @@
 #include "FCBots_Factory.h"
 #include "../../FCBots_Log.h"
+#include "../../Ai/Race/Human/Human_Racials.h"
 
 #include "CharacterCache.h"
 #include "CharacterPackets.h"
@@ -146,6 +147,7 @@ constexpr float LineSpacingYards = 3.0f;
 // Direction of the line along the y-axis from the start point. -1.0f = south (UNVERIFIED in game).
 constexpr float SouthStepSign = -1.0f;
 constexpr int MaxSpawnAttempts = 24;
+
 constexpr float SearchAreaYards = 80.0f;
 
 // Start points of bots created in this process. Not all of them are committed to the database yet.
@@ -206,7 +208,9 @@ bool NearPlacedBot(float x, float y, float radius)
 // Falls back to the start point when no attempt qualifies.
 void FindSpawnSpot(Player const* newChar, float& x, float& y, float& z)
 {
-    Position const start = newChar->GetPosition();
+    // Human start point from the race file. The first bot stands LineSpacingYards south of it.
+    FCBots::Race::Human::StartPoint const sp = FCBots::Race::Human::GetStartPoint();
+    Position const start(sp.X, sp.Y, sp.Z);
     std::uint32_t const mapId = newChar->GetMapId();
     Map* map = sMapMgr->FindMap(mapId, 0);
 
@@ -217,7 +221,8 @@ void FindSpawnSpot(Player const* newChar, float& x, float& y, float& z)
     CollectPositions(WorldDatabase, "creature", mapId, start.GetPositionX(), start.GetPositionY(), area, occupied);
     CollectPositions(WorldDatabase, "gameobject", mapId, start.GetPositionX(), start.GetPositionY(), area, occupied);
 
-    for (int attempt = 0; attempt < MaxSpawnAttempts; ++attempt)
+    // Attempt 0 is the anchor itself, so the line starts at attempt 1: every bot stands south of the anchor.
+    for (int attempt = 1; attempt < MaxSpawnAttempts; ++attempt)
     {
         // Line runs south of the start point. UNVERIFIED sign: if bots line up north, flip SouthStepSign to +1.0f.
         float const cx = start.GetPositionX();
