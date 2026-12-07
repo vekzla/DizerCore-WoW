@@ -4,9 +4,11 @@
 #include <vector>
 
 #include "CellImpl.h"
+#include "Creature.h"
 #include "FCBots_Log.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
+#include "LootMgr.h"
 #include "MotionMaster.h"
 #include "MovementDefines.h"
 #include "ObjectMgr.h"
@@ -89,11 +91,21 @@ bool EngagedWithGroupMember(Player* bot, Unit const* unit)
 
 // A bot fights a creature only when it is needed by a quest, attacking the bot, or fighting a group member.
 // Creatures fighting a player outside the group are skipped; idle hostile mobs are never pulled.
+// True when the creature drops a quest item this bot still needs, such as quest 18's item 752 from creature 38.
+bool DropsNeededQuestItem(Player* bot, Unit const* unit)
+{
+    Creature const* creature = unit->ToCreature();
+    if (!creature)
+        return false;
+    return LootTemplates_Creature.HaveQuestLootForPlayer(creature->GetLootId(), bot);
+}
+
 bool IsAllowedTarget(Player* bot, Unit const* unit)
 {
     if (EngagedWithOutsider(bot, unit))
         return false;
-    return IsQuestTarget(bot, unit) || IsAttackingBot(bot, unit) || EngagedWithGroupMember(bot, unit);
+    return IsQuestTarget(bot, unit) || DropsNeededQuestItem(bot, unit) || IsAttackingBot(bot, unit)
+        || EngagedWithGroupMember(bot, unit);
 }
 
 class NearestHostileMobCheck

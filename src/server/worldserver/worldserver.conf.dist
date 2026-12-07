@@ -128,12 +128,12 @@ LogsDir = ""
 #    The SSL option will enable TLS when connecting to the specified database. If not provided or
 #    any value other than 'ssl' is set, TLS will not be used.
 
-LoginDatabaseInfo     = "127.0.0.1;3306;trinity;trinity;auth"
-WorldDatabaseInfo     = "127.0.0.1;3306;trinity;trinity;world"
-CharacterDatabaseInfo = "127.0.0.1;3306;trinity;trinity;characters"
-HotfixDatabaseInfo    = "127.0.0.1;3306;trinity;trinity;hotfixes"
+LoginDatabaseInfo      = "127.0.0.1;3306;trinity;trinity;auth"
+WorldDatabaseInfo      = "127.0.0.1;3306;trinity;trinity;world"
+CharacterDatabaseInfo  = "127.0.0.1;3306;trinity;trinity;characters"
+HotfixDatabaseInfo     = "127.0.0.1;3306;trinity;trinity;hotfixes"
 FollowshipDatabaseInfo = "127.0.0.1;3306;trinity;trinity;followship"
-FCBotsDatabaseInfo = "127.0.0.1;3306;trinity;trinity;fcbots"
+FCBotsDatabaseInfo     = "127.0.0.1;3306;trinity;trinity;fcbots"
 
 #
 #    LoginDatabase.WorkerThreads
@@ -150,11 +150,12 @@ FCBotsDatabaseInfo = "127.0.0.1;3306;trinity;trinity;fcbots"
 #                     1 - (HotfixDatabase.WorkerThreads)
 #                     1 - (FollowshipDatabase.WorkerThreads)
 
-LoginDatabase.WorkerThreads     = 1
-WorldDatabase.WorkerThreads     = 1
-CharacterDatabase.WorkerThreads = 1
-HotfixDatabase.WorkerThreads    = 1
+LoginDatabase.WorkerThreads      = 1
+WorldDatabase.WorkerThreads      = 1
+CharacterDatabase.WorkerThreads  = 1
+HotfixDatabase.WorkerThreads     = 1
 FollowshipDatabase.WorkerThreads = 1
+FCBotsDatabase.WorkerThreads     = 1
 
 #
 #    LoginDatabase.SynchThreads
@@ -169,14 +170,12 @@ FollowshipDatabase.WorkerThreads = 1
 #                     1 - (HotfixDatabase.SynchThreads)
 #                     1 - (FollowshipDatabase.SynchThreads)
 
-LoginDatabase.SynchThreads     = 1
-WorldDatabase.SynchThreads     = 1
-CharacterDatabase.SynchThreads = 2
-HotfixDatabase.SynchThreads    = 1
+LoginDatabase.SynchThreads      = 1
+WorldDatabase.SynchThreads      = 1
+CharacterDatabase.SynchThreads  = 2
+HotfixDatabase.SynchThreads     = 1
 FollowshipDatabase.SynchThreads = 1
-
-FCBotsDatabase.WorkerThreads = 1
-FCBotsDatabase.SynchThreads = 1
+FCBotsDatabase.SynchThreads     = 1
 
 #
 #    MaxPingTime
@@ -5054,5 +5053,46 @@ Housing.CharterRequiredSignatures = 10
 
 Housing.GuildNeighborhoodMinAccounts = 3
 
+#
+###################################################################################################
+
+###################################################################################################
+# FCBots configuration
+#
+#
+###################################################################################################
+
+# Master switch for the whole FCBots module.
+FCBots.Enabled = 1
+
+# Warrior bot class module (Arms, Fury, Protection).
+FCBots.Warrior.Enabled = 1
+
+# Autologin: bots are logged in automatically at worldserver start, the same way as the
+# azerothcore module's RandomBotAutologin. Users do not summon them.
+FCBots.Autologin.Enabled = 1
+
+# How many bots are picked at random from the bot_names pool kept logged in. 
+# Each picked bot gets a random spec and hero tree.
+FCBots.Autologin.Count = 5
+
+# Pool of names and bot accounts.
+FCBots.AccountPrefix = "fcbot"
+FCBots.AccountPoolSize = 10
+
+# Bots only log in while at least one real player is online (like DisabledWithoutRealPlayer).
+# 0 = bots log in as soon as the server starts.
+FCBots.Autologin.OnlyWithRealPlayers = 0
+FCBots.Autologin.LoginDelaySeconds = 30
+FCBots.Autologin.LogoutDelaySeconds = 300
+
+# Client build the bot WorldSession reports. 0 is a placeholder; set to the build the server runs.
+FCBots.ClientBuild = 70961
+
+# Tick interval for bot decisions (milliseconds).
+FCBots.Tick.IntervalMs = 200
+
+# FCbots debug logging default is off = 0.
+FCBots.Debug.Logging = 0
 #
 ###################################################################################################

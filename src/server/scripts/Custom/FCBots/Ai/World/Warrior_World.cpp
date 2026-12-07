@@ -91,7 +91,8 @@ public:
             TickBot(player, target, bot.Setup, bot.Progress);
 
             // No fight: mount if the level allows, follow the party leader if grouped, otherwise handle quests.
-            if (!target)
+            // Not while kneeling to loot or in the pause after looting.
+            if (!target && !FCBots::Items::IsLootBusy(player))
             {
                 FCBots::Items::TryMount(player);
                 FCBots::Mgr::Move::FollowGroupLeader(player);

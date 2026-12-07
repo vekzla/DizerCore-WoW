@@ -15,6 +15,9 @@ void EnsureStarterKit(Player* bot);
 // Returns true when this corpse needs no more work: looted, out of range or gone. Returns false while it is still alive.
 bool LootCorpse(Player* bot, ObjectGuid const& corpseGuid);
 
+// True while the bot is kneeling to loot or waiting out the pause after looting. A busy bot does not move on.
+bool IsLootBusy(Player const* bot);
+
 // Mounts the bot with a starter-kit mount spell once it is level 10 or higher, out of combat. Returns true when mounted.
 bool TryMount(Player* bot);
 // Dismounts the bot before a fight.

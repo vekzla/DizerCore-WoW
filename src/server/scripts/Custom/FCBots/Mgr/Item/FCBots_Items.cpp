@@ -1,7 +1,9 @@
 #include "FCBots_Items.h"
 
 #include <array>
+#include <chrono>
 #include <cstdint>
+#include <unordered_map>
 
 #include "Bag.h"
 #include "Creature.h"
@@ -37,6 +39,21 @@ using FCBots::Util::KitReagentBag;
 constexpr std::uint8_t BagSlotFirst = INVENTORY_SLOT_BAG_START;
 constexpr std::uint8_t BagSlotEnd = INVENTORY_SLOT_BAG_END;
 constexpr std::uint8_t ReagentSlot = REAGENT_BAG_SLOT_START;
+
+// Looting takes time, as it does for a player. The bot kneels for LootKneelTime before taking anything,
+// then waits LootPauseTime after taking it before it moves on.
+constexpr std::chrono::seconds LootKneelTime{ 3 };
+constexpr std::chrono::seconds LootPauseTime{ 3 };
+
+struct LootTimer
+{
+    bool started = false;
+    bool looted = false;
+    std::chrono::steady_clock::time_point until;
+};
+
+// Loot timers per bot, keyed by the bot's guid counter.
+std::unordered_map<std::uint64_t, LootTimer> LootTimers;
 
 // Loot is taken from this range. Bots do not walk back to a corpse yet.
 constexpr float LootRangeYards = 5.0f;
@@ -401,6 +418,31 @@ bool LootCorpse(Player* bot, ObjectGuid const& corpseGuid)
     if (!loot)
         return true;
 
+    auto const now = std::chrono::steady_clock::now();
+    auto const botKey = bot->GetGUID().GetCounter();
+    LootTimer& timer = LootTimers[botKey];
+
+    // First visit: kneel, and take nothing until the kneel time is up.
+    if (!timer.started)
+    {
+        timer.started = true;
+        timer.until = now + LootKneelTime;
+        bot->SetEmoteState(EMOTE_STATE_LOOT);
+        return false;
+    }
+
+    // Items are already taken: wait out the pause, then the bot is free to move again.
+    if (timer.looted)
+    {
+        if (now < timer.until)
+            return false;
+        LootTimers.erase(botKey);
+        return true;
+    }
+
+    if (now < timer.until)
+        return false; // still kneeling
+
     if (loot->gold > 0)
     {
         bot->ModifyMoney(loot->gold);
@@ -425,6 +467,16 @@ bool LootCorpse(Player* bot, ObjectGuid const& corpseGuid)
             --loot->unlootedCount;
     }
 
-    return true;
+    // Stand up and start the pause. The corpse is done on the tick after the pause ends.
+    bot->SetEmoteState(EMOTE_STATE_NONE);
+    timer.looted = true;
+    timer.until = now + LootPauseTime;
+    return false;
+}
+
+bool IsLootBusy(Player const* bot)
+{
+    auto it = LootTimers.find(bot->GetGUID().GetCounter());
+    return it != LootTimers.end() && std::chrono::steady_clock::now() < it->second.until;
 }
 }
