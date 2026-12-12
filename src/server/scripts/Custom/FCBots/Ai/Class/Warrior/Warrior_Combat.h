@@ -14,6 +14,8 @@
 namespace FCBots::Class::Warrior::Combat
 {
 // Mechanics (from the Wowhead and wow.gg guides, Midnight)
+constexpr std::uint32_t BERSERKER_RAGE_LOW_RAGE = 20u;          // Any spec: Berserker Rage when rage is under this
+constexpr std::uint32_t WHIRLWIND_MIN_ENEMIES = 2u;             // Any spec: Whirlwind when this many enemies attack the bot
 constexpr std::uint32_t RAGE_RAMPAGE_THRESHOLD = 100u;          // Fury: cast Rampage over this
 constexpr std::uint32_t ARMS_REND_REFRESH_MS = 10000u;          // Arms: refresh Rend under 10s
 constexpr std::uint32_t ARMS_REND_REFRESH_LATE_MS = 5000u;      // Arms: refresh Rend under 5s
@@ -22,8 +24,9 @@ constexpr std::uint32_t PROT_EXECUTE_HEALTH_PCT = 20u;          // Prot: Execute
 constexpr std::uint32_t PROT_EXECUTE_HEALTH_PCT_TALENT = 35u;   // Prot: with the Execute talent
 
 // Arms, single target. Source: wow.gg Midnight Season 2 Arms guide (fetched 2026-11-24).
-constexpr std::array<std::uint32_t, 12> ARMS_SINGLE_TARGET =
+constexpr std::array<std::uint32_t, 15> ARMS_SINGLE_TARGET =
 {
+    SPELL_CHARGE,        // Charge: opener, when the target is 8 to 25 yards away (CanCastOn checks the range)
     SPELL_REND_ARMS,     // Rend: when missing, or under 10s with Colossus Smash ready
     SPELL_AVATAR,        // Avatar: on cooldown
     SPELL_COLOSSUS_SMASH,// Colossus Smash: on cooldown
@@ -35,6 +38,8 @@ constexpr std::array<std::uint32_t, 12> ARMS_SINGLE_TARGET =
     SPELL_EXECUTE,       // Execute: during Sudden Death, or below 35% target health to spend Rage
     SPELL_OVERPOWER,     // Overpower
     SPELL_REND_ARMS,     // Rend: under 5s remaining
+    SPELL_WHIRLWIND,     // Whirlwind: 2 or more enemies attacking the bot
+    SPELL_BLOODBATH,     // Bloodbath
     SPELL_SLAM,          // Slam
 };
 
@@ -90,6 +95,8 @@ struct CombatState
     bool ColossusSmashActive = false;
     bool HackAndSlashActive = false;
     bool HasProtExecuteTalent = false;
+    bool TargetCasting = false;                 // the target is casting: Pummel is the interrupt
+    std::uint32_t EnemiesNearby = 0u;           // enemies attacking the bot: Area spells use this
     bool CooldownsActive = false;               // Recklessness active on the bot (Fury)
     std::uint32_t SuddenDeathStacks = 0u;
     std::uint32_t OpportunistStacks = 0u;

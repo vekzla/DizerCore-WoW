@@ -37,13 +37,13 @@ std::uint32_t LookupBattlenetAccountId(std::uint32_t accountId)
     QueryResult result = LoginDatabase.Query(fmt::format("SELECT battlenet_account FROM account WHERE id = {}", accountId).c_str());
     if (!result)
     {
-        TC_LOG_ERROR("scripts", "FCBots login: account {} not found when looking up its Battle.net id", accountId);
+        TC_LOG_ERROR("scripts.fcbots", "FCBots login: account {} not found when looking up its Battle.net id", accountId);
         return 0u;
     }
 
     std::uint32_t battlenetAccountId = result->Fetch()[0].GetUInt32();
     if (battlenetAccountId == 0u)
-        TC_LOG_ERROR("scripts", "FCBots login: account {} has no Battle.net account linked", accountId);
+        TC_LOG_ERROR("scripts.fcbots", "FCBots login: account {} has no Battle.net account linked", accountId);
     return battlenetAccountId;
 }
 }

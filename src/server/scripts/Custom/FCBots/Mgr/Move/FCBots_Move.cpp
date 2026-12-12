@@ -30,7 +30,10 @@ void FollowGroupLeader(Player* bot)
         return;
 
     // Already following: do not restart the movement every tick.
-    if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == FOLLOW_MOTION_TYPE)
+    // A point walk (quest giver, objective, ender) is not replaced by a follow: the two would alternate each tick,
+    // and grouped bots ran past NPCs. The walk ends first, then the bot follows again.
+    MovementGeneratorType const current = bot->GetMotionMaster()->GetCurrentMovementGeneratorType();
+    if (current == FOLLOW_MOTION_TYPE || current == POINT_MOTION_TYPE)
         return;
 
     // Spread bots behind the leader so they do not stand on the same spot. Offsets are -0.6 to +0.6 radians.

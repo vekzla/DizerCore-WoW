@@ -9,20 +9,22 @@ bool ArmsConditionMet(std::size_t index, CombatState const& s, SpellCastableFn c
 {
     switch (index)
     {
-        case 0: // Rend: missing (0 remaining) or under 10s with Colossus Smash ready
+        case 1: // Rend: missing (0 remaining) or under 10s with Colossus Smash ready
             return s.RendRemainingMs == 0u
                 || (s.RendRemainingMs < ARMS_REND_REFRESH_MS && canCast(SPELL_COLOSSUS_SMASH));
-        case 3: // Execute: 2 Sudden Death stacks, or before Bladestorm under 3 Imminent Demise
+        case 4: // Execute: 2 Sudden Death stacks, or before Bladestorm under 3 Imminent Demise
             return s.SuddenDeathStacks >= 2u
                 || (s.ImminentDemiseStacks < ARMS_BLADESTORM_MAX_IMMINENT_DEMISE && canCast(SPELL_BLADESTORM));
-        case 4: // Bladestorm: during Colossus Smash
+        case 5: // Bladestorm: during Colossus Smash
             return s.ColossusSmashActive;
-        case 6: // Overpower: 2 Opportunist stacks
+        case 7: // Overpower: 2 Opportunist stacks
             return s.OpportunistStacks >= 2u;
-        case 8: // Execute: during Sudden Death, or below 35% target health
+        case 9: // Execute: during Sudden Death, or below 35% target health
             return s.SuddenDeathStacks >= 1u || s.TargetHealthPct < 35u;
-        case 10: // Rend: under 5s remaining
+        case 11: // Rend: under 5s remaining
             return s.RendRemainingMs < ARMS_REND_REFRESH_LATE_MS;
+        case 12: // Whirlwind: 2 or more enemies attacking the bot
+            return s.EnemiesNearby >= WHIRLWIND_MIN_ENEMIES;
         default:
             return true;
     }
@@ -74,6 +76,21 @@ bool ProtConditionMet(std::size_t index, CombatState const& s)
     }
 }
 
+// Used by every spec, before its own list: interrupt a casting target, close the distance, and rage when low.
+// Each one still needs canCast (known, off cooldown, in range, affordable).
+std::uint32_t PickCommon(CombatState const& s, SpellCastableFn const& canCast)
+{
+    if (s.TargetCasting && canCast(SPELL_PUMMEL))
+        return SPELL_PUMMEL;
+    if (canCast(SPELL_CHARGE))
+        return SPELL_CHARGE;
+    if (canCast(SPELL_INTERCEPT))
+        return SPELL_INTERCEPT;
+    if (s.Rage < BERSERKER_RAGE_LOW_RAGE && canCast(SPELL_BERSERKER_RAGE))
+        return SPELL_BERSERKER_RAGE;
+    return 0u;
+}
+
 template <std::size_t N, typename Cond>
 std::uint32_t PickFirst(std::array<std::uint32_t, N> const& list, Cond&& cond, SpellCastableFn const& canCast)
 {
@@ -88,12 +105,16 @@ std::uint32_t PickFirst(std::array<std::uint32_t, N> const& list, Cond&& cond, S
 
 std::uint32_t PickArmsSpell(CombatState const& state, SpellCastableFn const& canCast)
 {
+    if (std::uint32_t const common = PickCommon(state, canCast))
+        return common;
     return PickFirst(ARMS_SINGLE_TARGET,
         [&](std::size_t i, std::uint32_t) { return ArmsConditionMet(i, state, canCast); }, canCast);
 }
 
 std::uint32_t PickFurySpell(CombatState const& state, SpellCastableFn const& canCast)
 {
+    if (std::uint32_t const common = PickCommon(state, canCast))
+        return common;
     if (state.CooldownsActive)
     {
         return PickFirst(FURY_COOLDOWN_SINGLE_TARGET,
@@ -105,6 +126,8 @@ std::uint32_t PickFurySpell(CombatState const& state, SpellCastableFn const& can
 
 std::uint32_t PickProtSpell(CombatState const& state, SpellCastableFn const& canCast)
 {
+    if (std::uint32_t const common = PickCommon(state, canCast))
+        return common;
     return PickFirst(PROT_SINGLE_TARGET,
         [&](std::size_t i, std::uint32_t) { return ProtConditionMet(i, state); }, canCast);
 }

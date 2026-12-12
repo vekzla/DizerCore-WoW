@@ -77,30 +77,47 @@ public:
             if (!player->IsAlive())
                 continue;
 
-            // Remember the creature being fought, so its corpse can be looted after the kill.
-            if (bot.LastVictim.IsEmpty())
+            // Pick and keep an attack target, then run the class engine against it.
+            Unit* target = FCBots::Target::UpdateTarget(player);
+            // Any fight stops looting at once, including an attack from a creature the bot did not pick as its target.
+            bool const inFight = target || player->IsInCombat() || !player->getAttackers().empty();
+            if (inFight)
+            {
+                FCBots::Items::CancelLoot(player);
+                FCBots::Items::DismountForFight(player);
+            }
+
+            if (target)
+            {
+                // The creature being fought is looted once it dies.
+                if (bot.LastVictim != target->GetGUID())
+                    FCBots::Target::ProbeVisibility(player, target); // TEMPORARY diagnostic, see FCBots_Target.h
+                bot.LastVictim = target->GetGUID();
+            }
+            else if (bot.LastVictim.IsEmpty())
             {
                 if (Unit* victim = player->GetVictim())
                     bot.LastVictim = victim->GetGUID();
             }
-
-            // Pick and keep an attack target, then run the class engine against it.
-            Unit* target = FCBots::Target::UpdateTarget(player);
-            if (target)
-                FCBots::Items::DismountForFight(player);
             TickBot(player, target, bot.Setup, bot.Progress);
 
             // No fight: mount if the level allows, follow the party leader if grouped, otherwise handle quests.
             // Not while kneeling to loot or in the pause after looting.
-            if (!target && !FCBots::Items::IsLootBusy(player))
+            if (!inFight && !FCBots::Items::IsLootBusy(player))
             {
-                FCBots::Items::TryMount(player);
-                FCBots::Mgr::Move::FollowGroupLeader(player);
-                FCBots::QuestLogic::Tick(player);
+                // A bot stopping to mount does not walk this tick.
+                bool const mounting = FCBots::Items::TryMount(player);
+                // A bot in the pause after a quest step stands still: no following, no walking.
+                if (!mounting && !FCBots::QuestLogic::HoldForPause(player))
+                {
+                    FCBots::Mgr::Move::FollowGroupLeader(player);
+                    FCBots::QuestLogic::Tick(player);
+                }
             }
 
-            // Loot the last kill once it is dead and in reach. The slot is freed when there is nothing more to do.
-            if (!bot.LastVictim.IsEmpty() && FCBots::Items::LootCorpse(player, bot.LastVictim))
+            // Loot the last kill once it is dead and in reach, and only when no fight is on.
+            // The slot is freed when there is nothing more to do.
+            if (!inFight && !bot.LastVictim.IsEmpty() && FCBots::Items::LootCorpse(player, bot.LastVictim))
                 bot.LastVictim = ObjectGuid::Empty;
         }
     }

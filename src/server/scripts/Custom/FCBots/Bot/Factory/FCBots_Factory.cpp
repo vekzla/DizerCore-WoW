@@ -174,7 +174,7 @@ ObjectGuid::LowType CreateCharacter(WorldSession* session, std::uint32_t account
     std::string const name = PickFreeName(race, gender);
     if (name.empty())
     {
-        TC_LOG_ERROR("scripts", "FCBots: no free NameGen name for race {} gender {}",
+        TC_LOG_ERROR("scripts.fcbots", "FCBots: no free NameGen name for race {} gender {}",
             static_cast<unsigned>(race), static_cast<unsigned>(gender));
         return 0;
     }
@@ -211,7 +211,7 @@ ObjectGuid::LowType CreateCharacter(WorldSession* session, std::uint32_t account
         return FinishCharacter(newChar, guid, accountId, name);
     }
 
-    TC_LOG_ERROR("scripts", "FCBots: Player::Create failed for {} after {} attempts", name, MaxAppearanceAttempts);
+    TC_LOG_ERROR("scripts.fcbots", "FCBots: Player::Create failed for {} after {} attempts", name, MaxAppearanceAttempts);
     return 0;
 }
 
@@ -240,7 +240,7 @@ ObjectGuid::LowType FinishCharacter(std::shared_ptr<Player> const& newChar, Obje
     }
     if (!saved)
     {
-        TC_LOG_ERROR("scripts", "FCBots: character {} (guid {}) did not reach the database; bot not created", name, guid);
+        TC_LOG_ERROR("scripts.fcbots", "FCBots: character {} (guid {}) did not reach the database; bot not created", name, guid);
         return 0;
     }
 

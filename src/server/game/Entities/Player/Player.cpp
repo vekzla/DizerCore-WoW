@@ -31706,6 +31706,63 @@ void Player::ApplyTraitEntry(int32 traitNodeEntryId, int32 rank, int32 grantedRa
     }
 }
 
+// FCBots: mirrors the entry write in ApplyTraitEntryChanges, for the active combat config only. Bot talents go
+// through here so the inspect view (InspectHandler, active combat config) lists them. Remove when the core
+// trait path writes the config itself.
+void Player::SetActiveTraitEntry(int32 traitNodeEntryId, int32 rank, int32 grantedRanks)
+{
+    TraitNodeXTraitNodeEntryEntry const* link = nullptr;
+    for (TraitNodeXTraitNodeEntryEntry const* candidate : sTraitNodeXTraitNodeEntryStore)
+    {
+        if (candidate->TraitNodeEntryID == traitNodeEntryId)
+        {
+            link = candidate;
+            break;
+        }
+    }
+    if (!link)
+        return;
+
+    int32 const configId = static_cast<int32>(*m_activePlayerData->ActiveCombatTraitConfigID);
+    UF::TraitConfig const* config = GetTraitConfig(configId);
+    if (!config)
+    {
+        // TEMPORARY diagnostic (see claude/fcbots-core-patches.md, row 7): a bot with no active combat config cannot show talents.
+        TC_LOG_ERROR("scripts.fcbots", "FCBots talents: {} has no active combat trait config (id {}), node {} not written",
+            GetName(), configId, traitNodeEntryId);
+        return;
+    }
+
+    auto configSetter = m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::TraitConfigs, configId);
+    int32 const index = config->Entries.FindIndexIf([traitNodeEntryId](UF::TraitEntry const& ufEntry)
+    {
+        return ufEntry.TraitNodeEntryID == traitNodeEntryId;
+    });
+
+    if (index < 0)
+    {
+        if (rank + grantedRanks <= 0)
+            return;
+
+        UF::TraitEntry& newEntry = AddDynamicUpdateFieldValue(configSetter.ModifyValue(&UF::TraitConfig::Entries));
+        newEntry.TraitNodeID = link->TraitNodeID;
+        newEntry.TraitNodeEntryID = traitNodeEntryId;
+        newEntry.Rank = rank;
+        newEntry.GrantedRanks = grantedRanks;
+    }
+    else if (rank + grantedRanks <= 0)
+    {
+        RemoveDynamicUpdateFieldValue(configSetter.ModifyValue(&UF::TraitConfig::Entries), index);
+    }
+    else
+    {
+        SetUpdateFieldValue(configSetter.ModifyValue(&UF::TraitConfig::Entries, index).ModifyValue(&UF::TraitEntry::Rank), rank);
+        SetUpdateFieldValue(configSetter.ModifyValue(&UF::TraitConfig::Entries, index).ModifyValue(&UF::TraitEntry::GrantedRanks), grantedRanks);
+    }
+
+    m_traitConfigStates[configId] = PLAYERSPELL_CHANGED;
+}
+
 void Player::SetTraitConfigUseStarterBuild(int32 traitConfigId, bool useStarterBuild)
 {
     UF::TraitConfig const* config = m_activePlayerData->TraitConfigs.Get(traitConfigId);

@@ -5094,5 +5094,7 @@ FCBots.Tick.IntervalMs = 200
 
 # FCbots debug logging default is off = 0.
 FCBots.Debug.Logging = 0
+Appender.FCBots=2,2,0,FCBots.log,w
+Logger.scripts.fcbots=3,FCBots
 #
 ###################################################################################################

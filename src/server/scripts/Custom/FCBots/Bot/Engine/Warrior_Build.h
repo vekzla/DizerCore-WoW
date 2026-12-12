@@ -28,12 +28,14 @@ struct BotView
     Combat::CombatState Combat;                 // rage, health, aura and stack state
     Combat::SpellCastableFn CanCast;            // known, off cooldown, in range, resources ok
     Talents::TraitApplyFn ApplyTrait;           // Player::ApplyTraitEntry
+    Talents::TraitRankFn TraitRank;             // rank saved in the character's active trait config
 };
 
 // Per-bot progress through its build. Keep one per bot; the engine updates it.
 struct BotProgress
 {
     std::size_t TalentCursor = 0u;
+    bool KnownPicksWritten = false; // set once WriteKnownPicks has run for this bot this session
 };
 
 struct TickResult

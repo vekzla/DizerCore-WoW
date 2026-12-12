@@ -58,11 +58,23 @@ using TraitApplyFn = std::function<void(std::int32_t nodeEntryId, std::int32_t r
 // Points a build needs in total (sum of ranks).
 std::uint32_t BuildTotalPoints(TalentPick const* build, std::size_t count);
 
-// Spends available points on the build, in list order. Stops at the first pick that cannot
-// be afforded so the order is kept. cursor is the number of picks already applied; it is
-// updated. Returns the number of points spent in this call.
+// Rank a pick currently has on the character (0 when not taken). Checked by the spell the pick teaches:
+// Player::ApplyTraitEntry teaches that spell with LearnSpell, and learned spells are saved with the character.
+// The trait config entries are not written by ApplyTraitEntry, so they cannot be used for this check.
+using TraitRankFn = std::function<std::uint32_t(TalentPick const& pick)>;
+
+// Points already spent on the build, read from the saved trait config (not from a cursor),
+// so a bot after a restart counts what the core already saved, the same as a player's login.
+std::uint32_t SpentPoints(TalentPick const* build, std::size_t count, TraitRankFn const& rankOf);
+
+// Spends available points on the build, in list order, applying only the ranks still missing.
+// Stops at the first pick that cannot be afforded so the order is kept. Returns points spent in this call.
 std::uint32_t SpendTalentPoints(TalentPick const* build, std::size_t count,
-    std::uint32_t availablePoints, std::size_t& cursor, TraitApplyFn const& apply);
+    std::uint32_t availablePoints, TraitRankFn const& rankOf, TraitApplyFn const& apply);
+
+// Writes every pick the bot already knows into the active trait config. Talents taken before the config write
+// existed have their spells but no config entries, so inspect shows nothing. Call once per run.
+void WriteKnownPicks(TalentPick const* build, std::size_t count, TraitRankFn const& rankOf, TraitApplyFn const& apply);
 
 // ARMS_SLAYER: ordered by tier then column. Tier from the trait tree row (see Talents.h note).
 constexpr TalentPick ARMS_SLAYER_BUILD[] =

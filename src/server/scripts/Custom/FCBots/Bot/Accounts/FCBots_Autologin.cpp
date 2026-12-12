@@ -81,7 +81,7 @@ void RunAutologin()
     std::vector<std::uint8_t> const races = WarriorRaces();
     if (races.empty())
     {
-        TC_LOG_ERROR("scripts", "FCBots: no Warrior races in CharBaseInfo; autologin skipped");
+        TC_LOG_ERROR("scripts.fcbots", "FCBots: no Warrior races in CharBaseInfo; autologin skipped");
         return;
     }
 
@@ -110,7 +110,7 @@ void RunAutologin()
 
         if (!guid || !FCBots::Login::StartBotSession(session, guid))
         {
-            TC_LOG_ERROR("scripts", "FCBots: could not log in bot account {}", account.Username);
+            TC_LOG_ERROR("scripts.fcbots", "FCBots: could not log in bot account {}", account.Username);
             delete session;
             continue;
         }

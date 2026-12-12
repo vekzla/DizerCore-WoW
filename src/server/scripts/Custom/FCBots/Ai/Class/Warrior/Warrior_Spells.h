@@ -2,6 +2,10 @@
 #define FCBOTS_WARRIOR_SPELLS_H_H
 
 #include <cstdint>
+#include <vector>
+
+class Player;
+class SpellInfo;
 
 // Warrior spell IDs and cooldowns, Midnight 12.1.5 (DB2 SpellName.csv, checked by name).
 // Cooldowns in ms (SpellCooldowns.csv, DifficultyID 0). UNVERIFIED marks a cooldown that
@@ -75,6 +79,27 @@ constexpr std::uint32_t COOLDOWN_BLADESTORM_MS = 60000u;
 constexpr std::uint32_t COOLDOWN_COLOSSUS_SMASH_MS = 45000u;
 // UNVERIFIED: DB2 shows the global cooldown (1500 ms) for Charge, not the known charge cooldown.
 constexpr std::uint32_t COOLDOWN_CHARGE_MS = 1500u;
+}
+
+// Spell roles, read from the spell's data (effects, target, positivity), not from spell IDs.
+// A new spell learned at a level joins its role with no code change. Priority and timing rules stay in the rotations.
+namespace FCBots::Class::Warrior::Spells
+{
+enum class Role : std::uint8_t
+{
+    None,
+    Damage,     // single-target harmful damage
+    Area,       // harmful damage on an area of targets
+    Interrupt,  // interrupts a cast
+    Closer,     // moves the bot to the target (charge-like)
+    Buff,       // beneficial, cast on the bot or an ally when its aura is missing or its resource allows
+    Passive,    // always on once learned; never cast, but kept as known talent or racial data
+};
+
+Role ClassifyRole(SpellInfo const* info);
+
+// Known spells of one role for this bot. Cached per bot, refreshed when its spell count changes.
+std::vector<std::uint32_t> KnownWithRole(Player* bot, Role role);
 }
 
 #endif // FCBOTS_WARRIOR_SPELLS_H_H

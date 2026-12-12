@@ -69,7 +69,9 @@ std::uint32_t AvailablePoints(BotSetup const& setup, BotView const& view, BotPro
     Talents::TalentPick const* build = BuildFor(setup, count);
     if (!build)
         return 0u;
-    std::uint32_t spent = Talents::BuildTotalPoints(build, progress.TalentCursor);
+    (void)progress; // the saved trait config is the source of truth now, not a cursor
+    // Spent points come from the saved trait config, so a restarted bot does not spend them twice.
+    std::uint32_t spent = Talents::SpentPoints(build, count, view.TraitRank);
     return view.TalentPointsAtLevel > spent ? view.TalentPointsAtLevel - spent : 0u;
 }
 
@@ -81,8 +83,13 @@ TickResult Tick(BotSetup const& setup, BotView const& view, BotProgress& progres
     Talents::TalentPick const* build = BuildFor(setup, count);
     if (build && view.ApplyTrait)
     {
+        if (!progress.KnownPicksWritten)
+        {
+            Talents::WriteKnownPicks(build, count, view.TraitRank, view.ApplyTrait);
+            progress.KnownPicksWritten = true;
+        }
         result.TalentPointsSpent = Talents::SpendTalentPoints(build, count,
-            AvailablePoints(setup, view, progress), progress.TalentCursor, view.ApplyTrait);
+            AvailablePoints(setup, view, progress), view.TraitRank, view.ApplyTrait);
     }
 
     if (view.CanCast)

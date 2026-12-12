@@ -1,9 +1,12 @@
 #include "FCBots_Items.h"
 
 #include <array>
+#include <random>
+#include <set>
 #include <chrono>
 #include <cstdint>
 #include <unordered_map>
+#include <vector>
 
 #include "Bag.h"
 #include "Creature.h"
@@ -16,6 +19,7 @@
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
+#include "SpellAuraDefines.h"
 #include "SpellDefines.h"
 #include "SharedDefines.h"
 #include "SpellInfo.h"
@@ -118,7 +122,7 @@ bool RemoveBag(Player* bot, std::uint8_t bagSlot)
             int const free = FindFreeBackpackSlot(bot);
             if (free < 0)
             {
-                TC_LOG_ERROR("scripts", "FCBots items: {} has no free backpack slot to empty bag {}", bot->GetName(), bagSlot);
+                TC_LOG_ERROR("scripts.fcbots", "FCBots items: {} has no free backpack slot to empty bag {}", bot->GetName(), bagSlot);
                 return false;
             }
             bot->SwapItem(PosOf(bagSlot, slot), PosOf(INVENTORY_SLOT_BAG_0, static_cast<std::uint8_t>(free)));
@@ -128,7 +132,7 @@ bool RemoveBag(Player* bot, std::uint8_t bagSlot)
     int const free = FindFreeBackpackSlot(bot);
     if (free < 0)
     {
-        TC_LOG_ERROR("scripts", "FCBots items: {} has no free backpack slot for old bag {}", bot->GetName(), bagSlot);
+        TC_LOG_ERROR("scripts.fcbots", "FCBots items: {} has no free backpack slot for old bag {}", bot->GetName(), bagSlot);
         return false;
     }
     bot->SwapItem(PosOf(INVENTORY_SLOT_BAG_0, bagSlot), PosOf(INVENTORY_SLOT_BAG_0, static_cast<std::uint8_t>(free)));
@@ -136,16 +140,14 @@ bool RemoveBag(Player* bot, std::uint8_t bagSlot)
     return true;
 }
 
-// Learns every spell that the mount item teaches, then consumes the item.
-void LearnMount(Player* bot, std::uint32_t entry)
+// The mount spells a starter-kit item gives: what its learn effects teach. An item with no learn effect gives its
+// own spell instead, so a mount item is never left with nothing to learn.
+std::vector<std::uint32_t> MountSpellsOf(std::uint32_t entry)
 {
-    int const slot = FindInBackpack(bot, entry);
-    if (slot < 0)
-        return;
-
+    std::vector<std::uint32_t> spells;
     ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry);
     if (!proto)
-        return;
+        return spells;
 
     for (ItemEffectEntry const* effect : proto->Effects)
     {
@@ -156,15 +158,19 @@ void LearnMount(Player* bot, std::uint32_t entry)
         if (!spell)
             continue;
 
+        bool taught = false;
         for (SpellEffectInfo const& spellEffect : spell->GetEffects())
         {
             if (spellEffect.IsEffect(SPELL_EFFECT_LEARN_SPELL) && spellEffect.TriggerSpell > 0)
-                bot->LearnSpell(static_cast<std::uint32_t>(spellEffect.TriggerSpell), false);
+            {
+                spells.push_back(static_cast<std::uint32_t>(spellEffect.TriggerSpell));
+                taught = true;
+            }
         }
+        if (!taught)
+            spells.push_back(static_cast<std::uint32_t>(effect->SpellID));
     }
-
-    bot->DestroyItemCount(entry, 1, true);
-    FCBOTS_DEBUG("FCBots items: {} learned mount item {}", bot->GetName(), entry);
+    return spells;
 }
 
 // Equipment slots an item of this inventory type can go into (up to two, such as rings and trinkets).
@@ -280,7 +286,7 @@ bool TryEquipUpgrade(Player* bot, std::uint32_t itemId, ItemContext context)
     Item* const equipped = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, target);
     if (!equipped || equipped->GetEntry() != itemId)
     {
-        TC_LOG_ERROR("scripts", "FCBots items: {} could not equip item {} in slot {}", bot->GetName(), itemId, target);
+        TC_LOG_ERROR("scripts.fcbots", "FCBots items: {} could not equip item {} in slot {}", bot->GetName(), itemId, target);
         return true; // stored in the backpack, not equipped
     }
 
@@ -297,51 +303,91 @@ bool TryEquipUpgrade(Player* bot, std::uint32_t itemId, ItemContext context)
 constexpr std::uint8_t MountMinLevel = 10;
 
 // Finds the spell a starter-kit mount teaches, if the bot knows it, and casts it.
+// Every mount spell the bot knows: any known spell that applies the mounted aura. Read from the spell data, so it
+// finds what the kit items taught, whatever the item data says. Bounded by the bot's spell count.
+std::vector<std::uint32_t> KnownMountSpells(Player* bot)
+{
+    std::vector<std::uint32_t> mounts;
+    for (auto const& known : bot->GetSpellMap())
+    {
+        if (!bot->HasSpell(known.first))
+            continue;
+
+        SpellInfo const* info = sSpellMgr->GetSpellInfo(known.first, DIFFICULTY_NONE);
+        if (info && info->HasAura(SPELL_AURA_MOUNTED))
+            mounts.push_back(known.first);
+    }
+    return mounts;
+}
+
+// Kit mount items already opened, per bot and item, so a bag item that is not consumed is not opened again.
+std::set<std::pair<std::uint64_t, std::uint32_t>> OpenedMountItems;
+
 bool TryMount(Player* bot)
 {
     if (!bot)
         return false;
     if (bot->IsMounted())
-        return true;
+        return false;
+    // The mount cast takes time. Do not cast again while it runs: a second cast fails with "spell in progress" (126).
+    if (bot->IsNonMeleeSpellCast(false))
+        return false;
     if (bot->GetLevel() < MountMinLevel)
         return false;
     if (bot->IsInCombat())
+    {
+        FCBOTS_DEBUG("FCBots mount: {} waits to mount, still in combat", bot->GetName());
         return false;
+    }
 
+    // Open each kit mount still in the bags, one per tick, as a player does. Opening is how the bot learns it.
     for (std::uint32_t entry : KitMounts)
     {
-        ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry);
-        if (!proto)
+        auto const key = std::make_pair(static_cast<std::uint64_t>(bot->GetGUID().GetCounter()), entry);
+        if (OpenedMountItems.count(key))
             continue;
 
-        for (ItemEffectEntry const* effect : proto->Effects)
+        int const slot = FindInBackpack(bot, entry);
+        Item* item = slot >= 0 ? bot->GetItemByPos(INVENTORY_SLOT_BAG_0, static_cast<std::uint8_t>(slot)) : nullptr;
+        if (!item)
+            continue;
+
+        std::vector<std::uint32_t> const useSpells = MountSpellsOf(entry);
+        if (useSpells.empty())
+            continue;
+
+        OpenedMountItems.insert(key);
+        bot->CastItemUseSpell(item, useSpells.front(), SpellCastTargets(), ObjectGuid::Empty, {});
+        FCBOTS_DEBUG("FCBots mount: {} opened mount item {} (use spell {}, mounts known now: {})", bot->GetName(), entry,
+            useSpells.front(), KnownMountSpells(bot).size());
+        return false; // the mount is known from the next tick
+    }
+
+    // Every mount the bot knows is a choice. One is picked at random each time it mounts.
+    std::vector<std::uint32_t> const known = KnownMountSpells(bot);
+    if (!known.empty())
+    {
+        static std::mt19937 rng{ std::random_device{}() };
+        std::uniform_int_distribution<std::size_t> pick(0, known.size() - 1);
+        std::uint32_t const mountSpell = known[pick(rng)];
+
+        // Mounting fails while moving (code 75, SPELL_FAILED_MOVING). Stop first, and try next tick.
+        if (bot->isMoving())
         {
-            if (!effect || effect->SpellID <= 0)
-                continue;
-
-            SpellInfo const* spell = sSpellMgr->GetSpellInfo(static_cast<std::uint32_t>(effect->SpellID), DIFFICULTY_NONE);
-            if (!spell)
-                continue;
-
-            for (SpellEffectInfo const& spellEffect : spell->GetEffects())
-            {
-                if (!spellEffect.IsEffect(SPELL_EFFECT_LEARN_SPELL) || spellEffect.TriggerSpell <= 0)
-                    continue;
-
-                std::uint32_t const mountSpell = static_cast<std::uint32_t>(spellEffect.TriggerSpell);
-                if (!bot->HasSpell(mountSpell))
-                    continue;
-
-                SpellCastResult const result = bot->CastSpell(bot, mountSpell, CastSpellExtraArgs());
-                if (result != SPELL_CAST_OK)
-                {
-                    FCBOTS_DEBUG("FCBots mount: {} cannot cast mount spell {} (result {})", bot->GetName(), mountSpell, static_cast<int>(result));
-                    return false;
-                }
-                FCBOTS_DEBUG("FCBots mount: {} mounts with spell {} at level {}", bot->GetName(), mountSpell, static_cast<unsigned>(bot->GetLevel()));
-                return true;
-            }
+            bot->StopMoving();
+            bot->GetMotionMaster()->MoveIdle();
+            return true;
         }
+
+        SpellCastResult const result = bot->CastSpell(bot, mountSpell, CastSpellExtraArgs());
+        if (result != SPELL_CAST_OK)
+        {
+            FCBOTS_DEBUG("FCBots mount: {} cannot cast mount spell {} (result {})", bot->GetName(), mountSpell, static_cast<int>(result));
+            return false;
+        }
+        FCBOTS_DEBUG("FCBots mount: {} mounts with spell {} of {} known at level {}", bot->GetName(), mountSpell,
+            known.size(), static_cast<unsigned>(bot->GetLevel()));
+        return true;
     }
 
     FCBOTS_DEBUG("FCBots mount: {} at level {} knows no starter mount spell", bot->GetName(), static_cast<unsigned>(bot->GetLevel()));
@@ -376,9 +422,7 @@ void EnsureStarterKit(Player* bot)
         bot->StoreNewItemInBestSlots(KitBag, 1, ItemContext::NONE);
     bot->StoreNewItemInBestSlots(KitReagentBag, 1, ItemContext::NONE);
 
-    // Learn the mounts (summoning waits for level 10 in the core).
-    for (std::uint32_t entry : KitMounts)
-        LearnMount(bot, entry);
+    // Mounts stay in the bags. The bot opens one at level 10, as a player does (see TryMount).
 
     // Equip the reagent bag into its own slot.
     if (int const slot = FindInBackpack(bot, KitReagentBag); slot >= 0 && !bot->GetItemByPos(INVENTORY_SLOT_BAG_0, ReagentSlot))
@@ -404,22 +448,29 @@ bool LootCorpse(Player* bot, ObjectGuid const& corpseGuid)
     if (!bot)
         return true;
 
-    Creature* corpse = ObjectAccessor::GetCreature(*bot, corpseGuid);
-    if (!corpse)
-        return true; // gone, or not a creature
+    auto const botKey = bot->GetGUID().GetCounter();
 
-    if (corpse->IsAlive())
-        return false; // still fighting
+    // Every exit that ends the loot also stands the bot up. Otherwise the kneel animation stays on after the bot
+    // has walked away, which is what made bots look like they were looting in open ground.
+    auto const finish = [bot, botKey]()
+    {
+        bot->SetEmoteState(EMOTE_STATE_NONE);
+        LootTimers.erase(botKey);
+        return true;
+    };
+
+    Creature* corpse = ObjectAccessor::GetCreature(*bot, corpseGuid);
+    if (!corpse || corpse->IsAlive())
+        return finish(); // gone, or alive again: there is no corpse to loot
 
     if (corpse->GetDistance(bot) > LootRangeYards)
-        return true; // out of reach; bots do not walk back to corpses yet
+        return finish(); // out of reach; bots do not walk back to corpses yet
 
     Loot* loot = corpse->GetLootForPlayer(bot);
     if (!loot)
-        return true;
+        return finish();
 
     auto const now = std::chrono::steady_clock::now();
-    auto const botKey = bot->GetGUID().GetCounter();
     LootTimer& timer = LootTimers[botKey];
 
     // First visit: kneel, and take nothing until the kneel time is up.
@@ -472,6 +523,14 @@ bool LootCorpse(Player* bot, ObjectGuid const& corpseGuid)
     timer.looted = true;
     timer.until = now + LootPauseTime;
     return false;
+}
+
+void CancelLoot(Player* bot)
+{
+    if (!bot)
+        return;
+    bot->SetEmoteState(EMOTE_STATE_NONE);
+    LootTimers.erase(bot->GetGUID().GetCounter());
 }
 
 bool IsLootBusy(Player const* bot)

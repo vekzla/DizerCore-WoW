@@ -59,7 +59,7 @@ std::vector<BotAccount> EnsureBotAccounts(std::string const& prefix, std::uint32
                 email, RandomPassword(16), true, &gameAccountName);
             if (result != AccountOpResult::AOR_OK)
             {
-                TC_LOG_ERROR("scripts", "FCBots: could not create Battle.net account {} (result {})",
+                TC_LOG_ERROR("scripts.fcbots", "FCBots: could not create Battle.net account {} (result {})",
                     email, static_cast<int>(result));
                 continue;
             }
@@ -69,7 +69,7 @@ std::vector<BotAccount> EnsureBotAccounts(std::string const& prefix, std::uint32
         BotAccount account{};
         if (!FindLinkedGameAccount(email, account))
         {
-            TC_LOG_ERROR("scripts", "FCBots: no game account linked to Battle.net account {}", email);
+            TC_LOG_ERROR("scripts.fcbots", "FCBots: no game account linked to Battle.net account {}", email);
             continue;
         }
         accounts.push_back(account);

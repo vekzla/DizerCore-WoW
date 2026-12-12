@@ -218,7 +218,6 @@ bool AcceptNearby(Player* bot)
 
     for (Creature* giver : givers)
     {
-        FCBOTS_DEBUG("FCBots quest: {} sees giver {} at {:.1f} yards", bot->GetName(), giver->GetEntry(), bot->GetDistance(giver));
         for (std::uint32_t questId : sObjectMgr->GetCreatureQuestRelations(giver->GetEntry()))
         {
             Quest const* quest = sObjectMgr->GetQuestTemplate(questId);
@@ -229,8 +228,6 @@ bool AcceptNearby(Player* bot)
             }
             if (!bot->CanTakeQuest(quest, false))
             {
-                FCBOTS_DEBUG("FCBots quest: {} cannot take quest {} (bot level {}, failed: {})",
-                    bot->GetName(), questId, static_cast<unsigned>(bot->GetLevel()), FailedGates(bot, quest));
                 continue;
             }
 
@@ -244,7 +241,6 @@ bool AcceptNearby(Player* bot)
             FCBOTS_DEBUG("FCBots quest: {} accepted {}", bot->GetName(), quest->GetQuestId());
             return true;
         }
-        FCBOTS_DEBUG("FCBots quest: {} took no quest from giver {}", bot->GetName(), giver->GetEntry());
     }
     return false;
 }
@@ -415,6 +411,17 @@ bool WalkToSpawnOf(Player* bot, std::uint32_t entry, float stopYards)
 }
 }
 
+bool HoldForPause(Player* bot)
+{
+    if (!bot || PauseElapsed(bot))
+        return false;
+
+    // Stand still: stop any walk or follow that is still running.
+    if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() != IDLE_MOTION_TYPE)
+        bot->GetMotionMaster()->MoveIdle();
+    return true;
+}
+
 void Tick(Player* bot)
 {
     if (!bot || !bot->IsAlive() || bot->IsInCombat())
@@ -425,12 +432,8 @@ void Tick(Player* bot)
     }
 
     // After a pick-up or hand-in the bot stands still for the pause, then moves on to the next step.
-    if (!PauseElapsed(bot))
-    {
-        if (bot->GetMotionMaster()->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE)
-            bot->GetMotionMaster()->MoveIdle();
+    if (HoldForPause(bot))
         return;
-    }
 
     if (TurnInFinished(bot))
         return;

@@ -1,5 +1,7 @@
 #include "Warrior_Talents.h"
 
+#include <algorithm>
+
 namespace FCBots::Class::Warrior::Talents
 {
 namespace
@@ -19,18 +21,10 @@ bool IsHeroPick(TalentPick const& pick)
     return pick.SubTree != 0u;
 }
 
-// Points already spent by the first `cursor` picks, split into spec and hero pools.
-void CountUsed(TalentPick const* build, std::size_t cursor, std::uint32_t& specUsed, std::uint32_t& heroUsed)
+// Ranks a pick already has in the saved config, capped at what the pick needs.
+std::uint32_t HaveRanks(TalentPick const& pick, TraitRankFn const& rankOf)
 {
-    specUsed = 0u;
-    heroUsed = 0u;
-    for (std::size_t i = 0; i < cursor; ++i)
-    {
-        if (IsHeroPick(build[i]))
-            heroUsed += build[i].Rank;
-        else
-            specUsed += build[i].Rank;
-    }
+    return std::min(rankOf(pick), pick.Rank);
 }
 }
 
@@ -42,24 +36,52 @@ std::uint32_t BuildTotalPoints(TalentPick const* build, std::size_t count)
     return total;
 }
 
-std::uint32_t SpendTalentPoints(TalentPick const* build, std::size_t count,
-    std::uint32_t availablePoints, std::size_t& cursor, TraitApplyFn const& apply)
+std::uint32_t SpentPoints(TalentPick const* build, std::size_t count, TraitRankFn const& rankOf)
 {
+    std::uint32_t spent = 0u;
+    for (std::size_t i = 0; i < count; ++i)
+        spent += HaveRanks(build[i], rankOf);
+    return spent;
+}
+
+void WriteKnownPicks(TalentPick const* build, std::size_t count, TraitRankFn const& rankOf, TraitApplyFn const& apply)
+{
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        std::uint32_t const have = HaveRanks(build[i], rankOf);
+        if (have > 0u)
+            apply(static_cast<std::int32_t>(build[i].TraitNodeEntryId), static_cast<std::int32_t>(have), 0, true);
+    }
+}
+
+std::uint32_t SpendTalentPoints(TalentPick const* build, std::size_t count,
+    std::uint32_t availablePoints, TraitRankFn const& rankOf, TraitApplyFn const& apply)
+{
+    // Points already saved count against the caps, per pool.
     std::uint32_t specUsed = 0u;
     std::uint32_t heroUsed = 0u;
-    CountUsed(build, cursor, specUsed, heroUsed);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        if (IsHeroPick(build[i]))
+            heroUsed += HaveRanks(build[i], rankOf);
+        else
+            specUsed += HaveRanks(build[i], rankOf);
+    }
 
     std::uint32_t spent = 0u;
-    while (cursor < count)
+    for (std::size_t i = 0; i < count; ++i)
     {
         if (!RequirementsBypassed())
             break;
 
-        TalentPick const& pick = build[cursor];
+        TalentPick const& pick = build[i];
+        std::uint32_t const have = HaveRanks(pick, rankOf);
+        if (have >= pick.Rank)
+            continue; // already saved at full rank
 
-        // Level gates and prerequisites are bypassed for bots (BYPASS_* constants).
-        // Stop at the first pick that cannot be afforded so the build order is kept.
-        if (pick.Rank > availablePoints)
+        // Only the missing ranks cost points. Stop at the first pick that cannot be afforded so the order is kept.
+        std::uint32_t const need = pick.Rank - have;
+        if (need > availablePoints)
             break;
 
         if (!BYPASS_POINT_CAPS)
@@ -67,7 +89,7 @@ std::uint32_t SpendTalentPoints(TalentPick const* build, std::size_t count,
             bool const hero = IsHeroPick(pick);
             std::uint32_t const used = hero ? heroUsed : specUsed;
             std::uint32_t const cap = hero ? CAP_HERO_TREE : (CAP_CLASS_TREE + CAP_SPEC_TREE);
-            if (used + pick.Rank > cap)
+            if (used + need > cap)
                 break;
         }
 
@@ -75,13 +97,12 @@ std::uint32_t SpendTalentPoints(TalentPick const* build, std::size_t count,
               static_cast<std::int32_t>(pick.Rank), 0, true);
 
         if (IsHeroPick(pick))
-            heroUsed += pick.Rank;
+            heroUsed += need;
         else
-            specUsed += pick.Rank;
+            specUsed += need;
 
-        availablePoints -= pick.Rank;
-        spent += pick.Rank;
-        ++cursor;
+        availablePoints -= need;
+        spent += need;
     }
     return spent;
 }

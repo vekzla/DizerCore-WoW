@@ -2134,6 +2134,9 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         // StefalWoW
         void ApplyTraitConfig(int32 configId, bool apply);
         void ApplyTraitEntry(int32 traitNodeEntryId, int32 rank, int32 grantedRanks, bool apply);
+        // FCBots: writes one talent node and rank into the active combat trait config, so inspect shows it.
+        // Does not teach the spell; ApplyTraitEntry does that. See claude/fcbots-core-patches.md.
+        void SetActiveTraitEntry(int32 traitNodeEntryId, int32 rank, int32 grantedRanks);
         void SetActiveCombatTraitConfigID(int32 traitConfigId) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_activePlayerData).ModifyValue(&UF::ActivePlayerData::ActiveCombatTraitConfigID), traitConfigId); }
         void SetCurrentCombatTraitConfigSubTreeID(int32 traitSubTreeId) { SetUpdateFieldValue(m_values.ModifyValue(&Player::m_playerData).ModifyValue(&UF::PlayerData::CurrentCombatTraitConfigSubTreeID), traitSubTreeId); }
         void SetTraitConfigUseStarterBuild(int32 traitConfigId, bool useStarterBuild);

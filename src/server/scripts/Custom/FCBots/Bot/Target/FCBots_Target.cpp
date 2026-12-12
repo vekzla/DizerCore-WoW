@@ -201,9 +201,9 @@ void DisengageAndRun(Player* bot, Unit* victim)
 // Starts attacking the target and chases it into melee range when needed.
 Unit* EngageTarget(Player* bot, Unit* target)
 {
-    if (!bot->Attack(target, true))
+    if (bot->GetVictim() != target && !bot->Attack(target, true))
     {
-        TC_LOG_ERROR("scripts", "FCBots target: {} could not attack {}", bot->GetName(), target->GetName());
+        TC_LOG_ERROR("scripts.fcbots", "FCBots target: {} could not attack {}", bot->GetName(), target->GetName());
         return nullptr;
     }
 
@@ -267,5 +267,26 @@ Unit* UpdateTarget(Player* bot)
         return nullptr;
 
     return EngageTarget(bot, target);
+}
+}
+
+namespace FCBots::Target
+{
+// TEMPORARY DIAGNOSTIC: see FCBots_Target.h. Remove with the probe.
+void ProbeVisibility(Player* bot, Unit* target)
+{
+    static std::uint32_t linesLeft = 12u;
+    if (!bot || !target || linesLeft == 0u)
+        return;
+    --linesLeft;
+
+    FCBOTS_DEBUG("FCBots probe: {} -> {} canSee={} validAttack={} losInMap={} inWorld={} alive={} dist={:.1f}",
+        bot->GetName(), target->GetName(),
+        bot->CanSeeOrDetect(target) ? 1 : 0,
+        bot->IsValidAttackTarget(target) ? 1 : 0,
+        bot->IsWithinLOSInMap(target) ? 1 : 0,
+        target->IsInWorld() ? 1 : 0,
+        target->IsAlive() ? 1 : 0,
+        bot->GetDistance(target));
 }
 }
