@@ -24,10 +24,10 @@
 #include "SharedDefines.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
-#include "Support/FCBots_Enchants.h"
-#include "Support/FCBots_Gems.h"
-#include "Support/FCBots_Stats.h"
-#include "../../Util/FCBots_Util.h"
+#include "FCBots_Enchants.h"
+#include "FCBots_Gems.h"
+#include "FCBots_Stats.h"
+#include "FCBots_Util.h"
 
 namespace FCBots::Items
 {

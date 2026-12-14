@@ -8,6 +8,7 @@
 #include "ClientBuildInfo.h"
 #include "Common.h"
 #include "DatabaseEnv.h"
+#include "FCBots_Config.h"
 #include "Log.h"
 #include "World.h"
 #include "WorldSession.h"
@@ -57,10 +58,13 @@ WorldSession* MakeBotSession(std::uint32_t accountId, std::string const& account
         .Type = ClientBuild::Type::Retail
     };
 
-    // Expansion 11 = Midnight. Build 0 is a placeholder: set the real build in worldserver.conf (FCBots.ClientBuild).
+    // Expansion 11 = Midnight. The build comes from FCBots.ClientBuild (worldserver.conf), not a placeholder.
+    std::uint32_t const build = static_cast<std::uint32_t>(FCBots::Config::Get().ClientBuild);
+    if (build == 0u)
+        TC_LOG_ERROR("scripts.fcbots", "FCBots login: FCBots.ClientBuild is 0; bot session for account {} has no client build", accountId);
     std::uint32_t const battlenetAccountId = LookupBattlenetAccountId(accountId);
     return new WorldSession(accountId, std::string(accountName), battlenetAccountId, std::string(), nullptr, SEC_PLAYER, 11u, 0,
-        std::string("Win"), Minutes(0), 0u, variant, LOCALE_enUS, 0u, false);
+        std::string("Win"), Minutes(0), build, variant, LOCALE_enUS, 0u, false);
 }
 
 bool StartBotSession(WorldSession* session, ObjectGuid::LowType characterGuid)

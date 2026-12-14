@@ -2,16 +2,16 @@
 
 #include "DB2Stores.h"
 #include "DBCEnums.h"
-#include "../../FCBots_Log.h"
+#include "FCBots_Log.h"
 #include "Player.h"
 #include "SpellAuras.h"
 #include "SpellHistory.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "Unit.h"
-#include "../../Ai/Class/Warrior/Warrior_Spells.h"
-#include "../../Ai/Class/Warrior/Warrior_Talents.h"
-#include "../../Ai/Race/Human/Human_Racials.h"
+#include "Warrior_Spells.h"
+#include "Warrior_Talents.h"
+#include "Human_Racials.h"
 
 namespace FCBots::Class::Warrior::Bot
 {
@@ -184,7 +184,7 @@ std::uint32_t TickBot(Player* bot, Unit* target, Engine::BotSetup const& setup, 
             // Distance and line of sight are logged with each refusal, to tell range and path problems apart.
             float const dist = target ? bot->GetDistance(target) : 0.0f;
             bool const los = target && bot->IsWithinLOSInMap(target);
-            // TEMPORARY (remove when the rage check is confirmed, see claude/fcbots-working-rules.md): rage and the
+            // TEMPORARY (remove when the rage check is confirmed, see claude/fcbots-tick-list.md item 7.8): rage and the
             // computed cost at refusal, to see why Slam is refused for no power.
             SpellInfo const* refused = sSpellMgr->GetSpellInfo(result.SpellToCast, DIFFICULTY_NONE);
             int32 const cost = refused && !refused->CalcPowerCost(bot, refused->GetSchoolMask()).empty()

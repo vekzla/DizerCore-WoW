@@ -270,23 +270,3 @@ Unit* UpdateTarget(Player* bot)
 }
 }
 
-namespace FCBots::Target
-{
-// TEMPORARY DIAGNOSTIC: see FCBots_Target.h. Remove with the probe.
-void ProbeVisibility(Player* bot, Unit* target)
-{
-    static std::uint32_t linesLeft = 12u;
-    if (!bot || !target || linesLeft == 0u)
-        return;
-    --linesLeft;
-
-    FCBOTS_DEBUG("FCBots probe: {} -> {} canSee={} validAttack={} losInMap={} inWorld={} alive={} dist={:.1f}",
-        bot->GetName(), target->GetName(),
-        bot->CanSeeOrDetect(target) ? 1 : 0,
-        bot->IsValidAttackTarget(target) ? 1 : 0,
-        bot->IsWithinLOSInMap(target) ? 1 : 0,
-        target->IsInWorld() ? 1 : 0,
-        target->IsAlive() ? 1 : 0,
-        bot->GetDistance(target));
-}
-}

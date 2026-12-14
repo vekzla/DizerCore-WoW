@@ -1,5 +1,5 @@
 #include "FCBots_Group.h"
-#include "../../FCBots_Log.h"
+#include "FCBots_Log.h"
 
 #include "Group.h"
 #include "GroupMgr.h"

@@ -5,17 +5,17 @@
 
 #include "ObjectAccessor.h"
 #include "Player.h"
-#include "../../Bot/Accounts/FCBots_Autologin.h"
-#include "../../Bot/Group/FCBots_Group.h"
-#include "../../Mgr/Item/FCBots_Items.h"
-#include "../../Bot/Target/FCBots_Target.h"
-#include "../../Bot/Login/FCBots_Login.h"
-#include "../../Bot/Quest/FCBots_Quest.h"
-#include "../../Mgr/Move/FCBots_Move.h"
-#include "../../FCBots_Config.h"
+#include "FCBots_Autologin.h"
+#include "FCBots_Group.h"
+#include "FCBots_Items.h"
+#include "FCBots_Target.h"
+#include "FCBots_Login.h"
+#include "FCBots_Quest.h"
+#include "FCBots_Move.h"
+#include "FCBots_Config.h"
 #include "ScriptMgr.h"
 #include "Unit.h"
-#include "../../Bot/Engine/Warrior_Bot.h"
+#include "Warrior_Bot.h"
 
 namespace FCBots::Class::Warrior::Bot
 {
@@ -90,8 +90,6 @@ public:
             if (target)
             {
                 // The creature being fought is looted once it dies.
-                if (bot.LastVictim != target->GetGUID())
-                    FCBots::Target::ProbeVisibility(player, target); // TEMPORARY diagnostic, see FCBots_Target.h
                 bot.LastVictim = target->GetGUID();
             }
             else if (bot.LastVictim.IsEmpty())

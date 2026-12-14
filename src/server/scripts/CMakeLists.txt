@@ -92,6 +92,16 @@ GroupSources(${CMAKE_CURRENT_SOURCE_DIR})
 
 add_library(scripts STATIC)
 
+# Include root for Custom/FCBots module headers (allows #include "FCBots_Config.h" etc.)
+file(GLOB_RECURSE FCBOTS_LISTED_PATHS LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/Custom/FCBots/*)
+set(FCBOTS_HEADER_DIRS "")
+foreach(FCBOTS_LISTED_PATH ${FCBOTS_LISTED_PATHS})
+  if(IS_DIRECTORY "${FCBOTS_LISTED_PATH}")
+    list(APPEND FCBOTS_HEADER_DIRS "${FCBOTS_LISTED_PATH}")
+  endif()
+endforeach()
+target_include_directories(scripts PRIVATE ${FCBOTS_HEADER_DIRS})
+
 # Configures the scriptloader with the given name and stores the output in the LOADER_OUT variable.
 # It is possible to expose multiple subdirectories from the same scriptloader through passing
 # it to the variable arguments
@@ -153,6 +163,9 @@ foreach(SCRIPT_MODULE ${SCRIPT_MODULE_LIST})
     list(APPEND DYNAMIC_SCRIPT_MODULE_PROJECTS ${SCRIPT_MODULE_PROJECT_NAME})
     # Create the script module project
     add_library(${SCRIPT_MODULE_PROJECT_NAME} SHARED)
+    if(SCRIPT_MODULE STREQUAL "Custom")
+      target_include_directories(${SCRIPT_MODULE_PROJECT_NAME} PRIVATE ${FCBOTS_HEADER_DIRS})
+    endif()
     CollectAndAddSourceFiles(${SCRIPT_MODULE_PROJECT_NAME} ${SCRIPT_MODULE_PATH} HEADER_VISIBILITY PRIVATE)
     target_sources(${SCRIPT_MODULE_PROJECT_NAME}
       PUBLIC

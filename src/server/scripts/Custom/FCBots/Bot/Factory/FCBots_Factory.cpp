@@ -1,6 +1,6 @@
 #include "FCBots_Factory.h"
-#include "../../FCBots_Log.h"
-#include "../../Ai/Race/Human/Human_Racials.h"
+#include "FCBots_Log.h"
+#include "Human_Racials.h"
 
 #include "CharacterCache.h"
 #include "CharacterPackets.h"

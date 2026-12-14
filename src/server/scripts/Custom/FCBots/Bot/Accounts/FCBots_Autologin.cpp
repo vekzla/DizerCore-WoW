@@ -1,5 +1,5 @@
 #include "FCBots_Autologin.h"
-#include "../../FCBots_Log.h"
+#include "FCBots_Log.h"
 
 #include "DB2Stores.h"
 #include "DatabaseEnv.h"
@@ -13,11 +13,11 @@
 #include <vector>
 
 #include "FCBots_Accounts.h"
-#include "../Factory/FCBots_Factory.h"
-#include "../Login/FCBots_Login.h"
-#include "../../FCBots_Config.h"
-#include "../Engine/Warrior_Bot.h"
-#include "../../Ai/Class/Warrior/Warrior_Talents.h"
+#include "FCBots_Factory.h"
+#include "FCBots_Login.h"
+#include "FCBots_Config.h"
+#include "Warrior_Bot.h"
+#include "Warrior_Talents.h"
 
 namespace FCBots::Autologin
 {

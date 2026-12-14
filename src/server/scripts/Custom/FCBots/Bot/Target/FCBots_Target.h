@@ -12,10 +12,6 @@ namespace FCBots::Target
 //  - Starts a chase when the target is outside melee range.
 // Returns the target, or nullptr when there is nothing to fight.
 Unit* UpdateTarget(Player* bot);
-
-// TEMPORARY DIAGNOSTIC (remove when the failing spell target gate is fixed; record in ticklist guardrail 21).
-// Logs which visibility and line-of-sight gates pass for a bot and its new target, at most 12 lines per run.
-void ProbeVisibility(Player* bot, Unit* target);
 }
 
 #endif // FCBOTS_TARGET_H_H

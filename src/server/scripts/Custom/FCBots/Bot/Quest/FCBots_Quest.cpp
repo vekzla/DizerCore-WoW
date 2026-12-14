@@ -11,7 +11,7 @@
 #include "Creature.h"
 #include "FCBots_Log.h"
 #include "Map.h"
-#include "../../Mgr/Move/FCBots_Move.h"
+#include "FCBots_Move.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
 #include "MotionMaster.h"

@@ -1,5 +1,5 @@
 #include "FCBots_Accounts.h"
-#include "../../FCBots_Log.h"
+#include "FCBots_Log.h"
 
 #include "AccountMgr.h"
 #include "BattlenetAccountMgr.h"
