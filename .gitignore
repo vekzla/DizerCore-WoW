@@ -23,3 +23,9 @@ nbproject/*
 cmake-build-*/*
 .vs
 *.user
+
+# Local AI agent kit (Kilo Code + local Qwen) - not part of the server source
+/AGENTS.md
+/MCP-SETUP.md
+/QWEN-TUNING.md
+/.kilocode/
